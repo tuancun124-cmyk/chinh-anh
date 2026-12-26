@@ -2,6 +2,7 @@
 
 import * as ort from 'onnxruntime-web/webgpu'
 import { Cancellations, TILE, padTo16, ramp, tileStarts } from './tiles'
+import { DAMAGED, readWeights } from './weights'
 
 /**
  * Learned denoising, off the main thread.
@@ -101,26 +102,16 @@ async function fetchWeights(modelUrl: string, onProgress: (fraction: number | nu
     )
   }
 
-  const length = Number(response.headers.get('content-length'))
-  if (!response.body || !Number.isFinite(length) || length <= 0) {
-    onProgress(null)
-    return new Uint8Array(await response.arrayBuffer())
+  try {
+    return await readWeights(response, onProgress)
+  } catch (err) {
+    // Bản hỏng đã nằm trong bộ nhớ của app thì "Thử lại" sẽ gặp lại nó mãi.
+    if (typeof caches !== 'undefined') {
+      for (const key of await caches.keys()) await (await caches.open(key)).delete(modelUrl)
+    }
+    if (err instanceof Error && err.message === DAMAGED) throw err
+    throw new Error('The denoising model could not be downloaded. Check the connection and try again.')
   }
-
-  const bytes = new Uint8Array(length)
-  const reader = response.body.getReader()
-  let at = 0
-  for (;;) {
-    const { done, value } = await reader.read()
-    if (done) break
-    // More than the server said was coming is not the file that was asked for.
-    if (at + value.length > length) throw new Error('The denoising model did not download cleanly. Try again.')
-    bytes.set(value, at)
-    at += value.length
-    onProgress(at / length)
-  }
-  if (at !== length) throw new Error('The denoising model did not download cleanly. Try again.')
-  return bytes
 }
 
 let session: Promise<ort.InferenceSession> | null = null
