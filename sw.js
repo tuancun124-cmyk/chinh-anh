@@ -17,7 +17,7 @@
  * build's filenames for ever.
  */
 
-const BUILD = 'e9c3578778fd'
+const BUILD = '3f5d7476e29a'
 const SHELL_CACHE = `35mm-shell-${BUILD}`
 const ASSET_CACHE = '35mm-assets'
 
