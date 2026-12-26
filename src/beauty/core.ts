@@ -115,6 +115,7 @@ export function analyse(rgba: Uint8ClampedArray, w: number, h: number, full: Fac
   // Mụn đỏ hay sẫm bị loại nhầm khỏi da: lấp các lỗ nhỏ, trừ quanh mắt, mày, mũi, miệng.
   const hole = Math.max(1, Math.round(0.05 * d))
   const closed = extreme(extreme(raw, ww, wh, hole, true), ww, wh, hole, false)
+  const solid = darkObjects(img, ww, wh, 0.38 * skinY, d)
   let mask = new Float32Array(n)
   /** Da kể cả sát mí dưới, chỗ quầng thâm bắt đầu. Chỉ chừa đúng con mắt. */
   let lids = new Float32Array(n)
@@ -126,7 +127,7 @@ export function analyse(rgba: Uint8ClampedArray, w: number, h: number, full: Fac
     const eye = ellipse(u, v, 0.5, 0, 0.42, 0.22, 0.85, 1.1)
     const lips = ellipse(us[i], v, mouthC[0], mouthC[1] + 0.03, mouthW * 0.66, mouthW * 0.36, 0.85, 1.1)
     const keep = Math.max(brow, nostril)
-    const skinHere = (closed[i] * (1 - keep) + raw[i] * keep) * (1 - lips)
+    const skinHere = (closed[i] * (1 - keep) + raw[i] * keep) * (1 - lips) * (1 - solid[i])
     mask[i] = skinHere * (1 - eye)
     lids[i] = skinHere * (1 - ellipse(u, v, 0.5, -0.02, 0.36, 0.165, 0.9, 1.1))
   }
@@ -196,6 +197,32 @@ export function analyse(rgba: Uint8ClampedArray, w: number, h: number, full: Fac
 
   const makeup = makeupMaps(img, ww, wh, d, m, us, vs, mask, mouthC, mouthW, skin)
   return { w: ww, h: wh, scale, frame: full, makeup, smooth, smoothClean, blemish, circles, teeth: whiten(img, ww, wh, f, us, vs, mouthC, mouthW, skinY) }
+}
+
+/**
+ * Vật sẫm lớn nằm trên mặt: gọng kính, tóc mái. Bước lấp lỗ coi chúng là da,
+ * rồi xóa mụn loang màu đen của gọng ra trán. Nốt ruồi nhỏ nên không bị tính.
+ */
+function darkObjects(img: Float32Array[], w: number, h: number, below: number, d: number): Float32Array {
+  const dark = new Uint8Array(w * h)
+  for (let i = 0; i < dark.length; i++) dark[i] = luma(img[0][i], img[1][i], img[2][i]) < below ? 1 : 0
+  const out = new Float32Array(w * h)
+  const stack: number[] = []
+  for (let start = 0; start < dark.length; start++) {
+    if (dark[start] !== 1) continue
+    const blob: number[] = []
+    stack.push(start)
+    dark[start] = 2
+    while (stack.length) {
+      const p = stack.pop()!
+      blob.push(p)
+      const x = p % w
+      for (const [q, ok] of [[p - 1, x > 0], [p + 1, x < w - 1], [p - w, p >= w], [p + w, p + w < dark.length]] as const)
+        if (ok && dark[q] === 1) { dark[q] = 2; stack.push(q) }
+    }
+    if (blob.length > 0.012 * d * d) for (const p of blob) out[p] = 1
+  }
+  return extreme(out, w, h, Math.max(1, Math.round(0.02 * d)), true)
 }
 
 /** Giữ các đốm nhỏ và gọn. Nếp cười, bóng cánh mũi thì dài hoặc to nên bị bỏ. */

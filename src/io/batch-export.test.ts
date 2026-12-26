@@ -104,9 +104,9 @@ describe('runQueue', () => {
 
 describe('exportFilename', () => {
   it('keeps the stem and swaps the extension', () => {
-    expect(exportFilename('DSCF4912.RAF', 'jpeg')).toBe('DSCF4912-35mm.jpg')
-    expect(exportFilename('shot.tar.gz', 'png')).toBe('shot.tar-35mm.png')
-    expect(exportFilename('noext', 'webp')).toBe('noext-35mm.webp')
+    expect(exportFilename('DSCF4912.RAF', 'jpeg')).toBe('DSCF4912-chinh-anh.jpg')
+    expect(exportFilename('shot.tar.gz', 'png')).toBe('shot.tar-chinh-anh.png')
+    expect(exportFilename('noext', 'webp')).toBe('noext-chinh-anh.webp')
   })
 
   it('collides when two sources share a stem, which the batch has to resolve', () => {
@@ -127,7 +127,7 @@ describe('uniqueName', () => {
     const names = ['a.jpg', 'a.raf', 'b.jpg', 'a.dng'].map((n) =>
       uniqueName(exportFilename(n, 'jpeg'), used),
     )
-    expect(names).toEqual(['a-35mm.jpg', 'a-35mm (2).jpg', 'b-35mm.jpg', 'a-35mm (3).jpg'])
+    expect(names).toEqual(['a-chinh-anh.jpg', 'a-chinh-anh (2).jpg', 'b-chinh-anh.jpg', 'a-chinh-anh (3).jpg'])
     expect(new Set(names).size).toBe(4)
   })
 

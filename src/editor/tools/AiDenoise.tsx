@@ -5,6 +5,7 @@ import { denoiseSupport, isDenoiseModelCached, probeDenoiseSupport, supportMessa
 import { DEFAULT_STRENGTH } from '../../denoise/inline'
 import { MODEL_MB, RUNTIME_MB, costLine, describeStage } from '../../denoise/tiles'
 import { isUpscaleModelCached } from '../../upscale/upscale'
+import { useIsPhone } from '../../app/phone/useLayoutMode'
 import { expectedSeconds, remainingSeconds } from '../../model-speed'
 
 /** Thời gian còn lại, đo từ tốc độ thật của lượt đang chạy. */
@@ -80,6 +81,7 @@ export function AiDenoise() {
 
   const seconds = expectedSeconds('denoise', (width * height) / 1e6)
   const left = useTimeLeft(run)
+  const isPhone = useIsPhone()
   const unsupported = supportMessage(support)
   const on = strength > 0
 
@@ -144,7 +146,8 @@ export function AiDenoise() {
             <p className="tool__hint">
               How much of the model’s picture is mixed into the photo, so moving it is instant. It
               runs before everything else: retouching, the grade and the export all work on the
-              cleaned picture. Press <strong>\</strong> to compare with the photo as shot, at 100%.
+              cleaned picture.{' '}
+              {isPhone ? 'Nút hai ô dưới ảnh để so trước và sau.' : 'Bấm phím \\ để so với ảnh gốc ở cỡ 100%.'}
             </p>
           ) : (
             <p className="tool__hint" role="status">

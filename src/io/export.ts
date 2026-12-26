@@ -355,7 +355,7 @@ async function encode(
 export function exportFilename(sourceName: string, format: ExportFormat): string {
   const dot = sourceName.lastIndexOf('.')
   const stem = dot === -1 ? sourceName : sourceName.slice(0, dot)
-  return `${stem}-35mm.${EXT[format]}`
+  return `${stem}-chinh-anh.${EXT[format]}`
 }
 
 /* ─────────────────── edit-state sidecars (spec §4.4) ─────────────────── */

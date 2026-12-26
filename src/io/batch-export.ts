@@ -72,7 +72,7 @@ export async function pickExportDirectory(): Promise<FileSystemDirectoryHandle |
  * Make a filename unique within one run.
  *
  * Export names are built from the stem alone, so a folder holding both
- * `DSC1000.RAF` and `DSC1000.JPG` produces `DSC1000-35mm.jpg` twice. Exported
+ * `DSC1000.RAF` and `DSC1000.JPG` produces `DSC1000-chinh-anh.jpg` twice. Exported
  * one at a time that is the user's business — they see each save dialog. Poured
  * into one directory by a batch, the second would silently replace the first.
  */

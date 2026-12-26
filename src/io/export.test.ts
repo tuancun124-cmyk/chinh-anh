@@ -115,10 +115,10 @@ describe('exportImage refusing to overwrite', () => {
 
 describe('exportFilename', () => {
   it('never collides with the original, whatever the format', () => {
-    expect(exportFilename('DSCF1234.RAF', 'jpeg')).toBe('DSCF1234-35mm.jpg')
-    expect(exportFilename('IMG_9019.HEIC', 'webp')).toBe('IMG_9019-35mm.webp')
+    expect(exportFilename('DSCF1234.RAF', 'jpeg')).toBe('DSCF1234-chinh-anh.jpg')
+    expect(exportFilename('IMG_9019.HEIC', 'webp')).toBe('IMG_9019-chinh-anh.webp')
     // Same format as the source still gets the suffix, so a plain export is
     // never the thing that quietly replaces the file it came from.
-    expect(exportFilename('holiday.jpg', 'jpeg')).toBe('holiday-35mm.jpg')
+    expect(exportFilename('holiday.jpg', 'jpeg')).toBe('holiday-chinh-anh.jpg')
   })
 })
