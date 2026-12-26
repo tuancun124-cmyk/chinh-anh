@@ -17,7 +17,7 @@
  * build's filenames for ever.
  */
 
-const BUILD = 'ed51cecff103'
+const BUILD = 'db8d5dd05b4f'
 const SHELL_CACHE = `35mm-shell-${BUILD}`
 const ASSET_CACHE = '35mm-assets'
 
@@ -56,6 +56,25 @@ self.addEventListener('install', (event) => {
   )
 })
 
+/**
+ * Xóa file của các bản trước mà bản này không dùng nữa, để app không phình ra
+ * sau mỗi lần cập nhật. Không đọc được danh sách thì để nguyên.
+ */
+async function dropOldAssets() {
+  try {
+    const response = await fetch('precache.json', { cache: 'no-cache' })
+    if (!response.ok) return
+    const { build: _build, ...groups } = await response.json()
+    const wanted = new Set(Object.values(groups).flat().map((path) => new URL(path, self.registration.scope).href))
+    const cache = await caches.open(ASSET_CACHE)
+    for (const request of await cache.keys()) {
+      if (/\/(assets|models)\//.test(new URL(request.url).pathname) && !wanted.has(request.url)) await cache.delete(request)
+    }
+  } catch {
+    // Đang mất mạng: lần cập nhật sau dọn tiếp.
+  }
+}
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
@@ -68,6 +87,7 @@ self.addEventListener('activate', (event) => {
           .filter((key) => key.startsWith('35mm-shell-') && key !== SHELL_CACHE)
           .map((key) => caches.delete(key)),
       )
+      await dropOldAssets()
       await self.clients.claim()
     })(),
   )
@@ -103,6 +123,10 @@ self.addEventListener('fetch', (event) => {
 
   event.respondWith(
     caches.match(request).then((cached) => {
+      // Tên file trong assets/ và models/ đổi khi nội dung đổi, nên có sẵn là
+      // dùng luôn. Hỏi lại máy chủ mỗi lần có thể kéo về cả 59 MB qua 4G.
+      if (cached && /\/(assets|models)\//.test(url.pathname)) return cached
+
       const network = fetch(request)
         .then((response) => {
           if (response.ok) {
