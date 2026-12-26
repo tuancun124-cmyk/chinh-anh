@@ -1,0 +1,10 @@
+node_modules/
+dist/
+testing/
+.vscode/
+*.tsbuildinfo
+.DS_Store
+.vite/
+
+# Working spec, not part of the published source.
+photo-editor-spec.md

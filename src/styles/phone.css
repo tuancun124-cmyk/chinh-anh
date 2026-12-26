@@ -1,0 +1,498 @@
+/*
+ * The phone shell.
+ *
+ * Imported after app.css and scoped under `.phone`, which only the phone tree
+ * ever renders — so nothing in this file can reach the desktop layout, and the
+ * `@media (max-width: 900px)` stacking rules in app.css stay the tablet's
+ * business rather than becoming a second, competing phone layout.
+ */
+
+.phone {
+  /*
+   * The sheet's three heights, and the only place they are written down in
+   * CSS. `dvh` rather than a number from JS because it tracks iOS's collapsing
+   * toolbar on its own; the matching constants in useSheetDrag decide which
+   * detent a release lands on, and the two are meant to agree.
+   */
+  --sheet-collapsed: 116px;
+  --sheet-half: 38dvh;
+  --sheet-full: 68dvh;
+  --tabs-h: 62px;
+  /* Overridden below by whichever detent is open; 0 when no tool is. */
+  --detent-h: 0px;
+
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  background: var(--bg-app);
+
+  /* The status bar and the home indicator. `viewport-fit=cover` in index.html
+     is what makes these resolve to anything but zero. */
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+
+  /* A long press on a tab or a drag of the sheet header should move the
+     control, not select its label or raise the iOS callout. The viewport
+     already does this for itself; everything else here needs it too. */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* Takes the room the bars leave. `min-height: 0` so it can be shortened rather
+   than pushing the sheet off the bottom. */
+.phone__stage {
+  flex: 1;
+  min-height: 0;
+}
+
+/* ───────────────────────────── top bar ───────────────────────────── */
+
+/*
+ * One row, and it has to survive 320 points. The filename is the only thing
+ * that may shrink, so it is the only flexible child; everything else is a
+ * fixed 40-point target and the whole row is laid out from the right.
+ */
+.phone-bar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 8px;
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.phone-bar__name {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 6px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  color: var(--text-muted);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.phone-bar__name:disabled { cursor: default; }
+.phone-bar__name:not(:disabled):active { background: var(--surface); }
+
+.phone-bar__name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* How many others there are, which is also what says the name can be tapped. */
+.phone-bar__count {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  font-size: 11px;
+  color: var(--text-dim);
+  background: var(--surface);
+  border-radius: 9px;
+}
+
+.phone-bar__menu { position: relative; display: flex; }
+
+/* The one filled button on the screen. Export is the point of the app, and a
+   bare icon among four other bare icons would not read as the way out. */
+.phone-bar__export {
+  color: var(--bg-app);
+  background: var(--accent);
+  border-color: transparent;
+  margin-left: 4px;
+}
+.phone-bar__export:hover:not(:disabled) { background: var(--accent-hover); }
+
+/* Anchored to the bar's right edge rather than the button's, so a menu wider
+   than the button cannot run off the screen. */
+.phone-bar .menu { right: 0; min-width: 200px; }
+
+/* ───────────────────────────── stage ───────────────────────────── */
+
+/* The desktop stage keeps 36px of air around the picture. At 390 points that
+   is a fifth of the width spent on margin. */
+.phone .viewport__stage { padding: 10px; }
+
+/* ───────────────────────────── tool tabs ───────────────────────────── */
+
+.phone-tabs {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 2px;
+  padding: 4px 6px;
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line);
+  overflow-x: auto;
+  /* Horizontal only, and the swipe must not turn into a page gesture at the
+     ends of the strip. */
+  touch-action: pan-x;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+.phone-tabs::-webkit-scrollbar { display: none; }
+
+.phone-tab {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-width: 62px;
+  padding: 8px 10px 7px;
+  font-size: 11px;
+  color: var(--text-dim);
+  background: none;
+  border: none;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.phone-tab[data-open] { color: var(--accent-text); background: var(--accent-tint); }
+.phone-tab__label { white-space: nowrap; }
+
+/* Top-right of the icon, where it cannot be mistaken for part of the label. */
+.phone-tab__dot {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* ───────────────────────────── tool sheet ───────────────────────────── */
+
+/*
+ * Height comes from the detent, except mid-drag, when the drag writes
+ * `--sheet-h` straight onto the element and wins. Removing the property on
+ * release hands control back to the detent and lets the transition play.
+ */
+.phone-sheet {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: var(--sheet-h, var(--detent-h));
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line);
+  transition: height 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+
+/* The finger is already doing the animating. */
+.phone-sheet[data-dragging] { transition: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .phone-sheet { transition: none; }
+}
+
+.phone-sheet__head {
+  flex: 0 0 auto;
+  padding: 0 10px 8px 14px;
+  border-bottom: 1px solid var(--line-hair);
+  /* This is a drag target we own outright; the browser must not read a vertical
+     swipe here as a scroll first. */
+  touch-action: none;
+}
+
+/* The grabber. Inert for now; it becomes the drag target. */
+.phone-sheet__grab {
+  display: block;
+  width: 36px;
+  height: 4px;
+  margin: 7px auto 6px;
+  border-radius: 2px;
+  background: var(--line-strong);
+}
+
+.phone-sheet__row { display: flex; align-items: center; gap: 10px; }
+.phone-sheet__title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.phone-sheet__body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  /* Scrolling to the end of a tool must not drag the whole app off the top of
+     the screen behind it. */
+  overscroll-behavior-y: contain;
+  /* A native range input resolves a horizontal drag itself and hands the
+     vertical one back to this scroller — but only if it is allowed to. */
+  touch-action: pan-y;
+}
+
+/* Tool content is written for a column that could be wide; here it never is.
+   The same collapse the rail already does. */
+.phone-sheet .tool { gap: 14px; }
+.phone-sheet .tool__columns { grid-template-columns: 1fr; gap: 14px; }
+.phone-sheet .tool__group--curve { max-width: none; }
+.phone-sheet .tool__footer-row { flex-direction: column; align-items: stretch; gap: 10px; }
+.phone-sheet .tool__footer-row > * { flex: 0 0 auto; }
+.phone-sheet .tool__hint--inline { min-width: 0; }
+
+/* Opted out of the sheet drag, so they stay buttons rather than handles. */
+.phone-sheet__actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+
+/* ───────────────────────────── odds and ends ───────────────────────────── */
+
+/*
+ * A toast pinned 70px up clears the desktop's bottom bar; here it would land
+ * behind the sheet. Measured from the bottom of the window through the tabs,
+ * the sheet and the home indicator, so it rides up as the sheet grows.
+ */
+.phone .toasts {
+  bottom: calc(env(safe-area-inset-bottom) + var(--tabs-h) + var(--detent-h) + 14px);
+  width: calc(100% - 24px);
+}
+
+/*
+ * Resolved on the shell rather than on the sheet, so siblings can read it too.
+ * Without `:has` support every branch simply fails to match and `--detent-h`
+ * stays 0 — the toast then sits lower than ideal rather than disappearing.
+ */
+.phone:has(.phone-sheet[data-detent='collapsed']) { --detent-h: var(--sheet-collapsed); }
+.phone:has(.phone-sheet[data-detent='half']) { --detent-h: var(--sheet-half); }
+.phone:has(.phone-sheet[data-detent='full']) { --detent-h: var(--sheet-full); }
+
+/* ───────────────────────────── landscape ───────────────────────────── */
+
+/*
+ * Held sideways there is no height to give away, so the sheet moves alongside
+ * the picture instead of under it. A grid rather than a flipped flex direction:
+ * the bar and the tool strip still want the full width, and only the middle
+ * band becomes two columns. The stage is still a real box that shrinks, so the
+ * viewport keeps measuring the room it actually has.
+ */
+@media (orientation: landscape) {
+  .phone {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      'bar   bar'
+      'stage sheet'
+      'tabs  tabs';
+  }
+
+  .phone-bar { grid-area: bar; }
+  .phone__stage { grid-area: stage; min-width: 0; }
+  .phone-tabs { grid-area: tabs; }
+
+  /* Fixed width, full height of the band, and no drag — the header is just a
+     header here. */
+  .phone-sheet {
+    grid-area: sheet;
+    width: min(46vw, 320px);
+    height: auto;
+    min-height: 0;
+    border-top: none;
+    border-left: 1px solid var(--line);
+    transition: none;
+  }
+  .phone-sheet__head { touch-action: auto; }
+  .phone-sheet__grab { display: none; }
+
+  /* The sheet is beside the toast, not under it. */
+  .phone .toasts { bottom: calc(env(safe-area-inset-bottom) + var(--tabs-h) + 14px); }
+
+  /* Short screen: the strip loses its labels before it loses its icons. */
+  .phone-tabs { padding: 2px 6px; }
+  .phone-tab { min-width: 54px; padding: 6px 9px 5px; }
+}
+
+/* ───────────────────────────── library ───────────────────────────── */
+
+.phone-library { position: fixed; inset: 0; z-index: 45; display: flex; align-items: flex-end; }
+.phone-library__scrim { position: absolute; inset: 0; background: rgba(11, 10, 8, 0.72); }
+
+.phone-library__panel {
+  position: relative;
+  width: 100%;
+  max-height: 62dvh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg-panel);
+  border-top: 1px solid var(--line-strong);
+  border-radius: 12px 12px 0 0;
+  box-shadow: 0 -18px 44px rgba(0, 0, 0, 0.55);
+}
+
+.phone-library__head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 10px 10px 16px;
+  border-bottom: 1px solid var(--line-hair);
+}
+.phone-library__title { flex: 1; margin: 0; font-size: 15px; font-weight: 700; }
+.phone-library__count { font-size: 12px; color: var(--text-dim); }
+
+/* A grid rather than the desktop's single column: a phone is holding the
+   whole roll in the space the desktop gives to one rail. */
+.phone-library__list {
+  list-style: none;
+  margin: 0;
+  padding: 12px 14px 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 10px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.phone-library__list .thumb { width: 100%; }
+
+/* ─────────────── finished file, waiting for a tap (iOS) ─────────────── */
+
+.share-ready {
+  width: min(320px, calc(100vw - 32px));
+  padding: 20px;
+  color: var(--text);
+  background: var(--bg-panel);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.share-ready::backdrop { background: rgb(0 0 0 / 0.6); }
+.share-ready p { margin: 0 0 16px; font-size: 16px; line-height: 1.45; }
+.share-ready .button { width: 100%; justify-content: center; }
+.share-ready .button + .button { margin-top: 8px; }
+
+/* Chữ tiếng Việt dài hơn: cho hàng nút xuống dòng thay vì tràn. */
+.phone .modal__footer { flex-wrap: wrap; }
+
+/* Nút giữ để xem trước: vùng chạm đủ to, giữ lâu không bật menu của iOS. */
+.beauty__peek { min-height: 40px; touch-action: none; -webkit-touch-callout: none; }
+.beauty__status { text-transform: none; letter-spacing: 0; font-weight: 500; }
+.phone-tab--one-tap { color: var(--accent-text); }
+.beauty__one-tap { width: 100%; justify-content: center; min-height: 44px; }
+
+.segmented--wrap { flex-wrap: wrap; }
+.segmented--wrap .segmented__item { flex: 1 0 auto; }
+.tints { display: flex; flex-wrap: wrap; gap: 10px; padding: 6px 0 4px; }
+.tint { width: 32px; height: 32px; padding: 0; border: 2px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
+.tint[aria-checked='true'] { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
+.tint:disabled { opacity: 0.4; cursor: default; }
+.reshape__band { fill: rgba(201, 162, 39, 0.12); }
+.reshape__line { stroke: var(--accent); stroke-width: 2; }
+.reshape__knob { fill: var(--accent); stroke: #111; stroke-width: 1.5; }
+.reshape__label { fill: #fff; font-size: 13px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }
+.reshape__grab { fill: transparent; pointer-events: auto; cursor: ns-resize; touch-action: none; }
+
+/* ── chữ, nhãn dán, vẽ tay, hiệu ứng ── */
+.viewport__decor { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.decor__catch { fill: transparent; pointer-events: auto; touch-action: none; cursor: default; }
+.decor__catch[data-draw] { cursor: crosshair; }
+.decor__box { fill: none; stroke: #fff; stroke-width: 1.5; stroke-dasharray: 5 4; filter: drop-shadow(0 0 1px #000); pointer-events: none; }
+.decor__snap { stroke: var(--accent); stroke-width: 1; }
+.decor__handle { pointer-events: auto; cursor: nwse-resize; touch-action: none; }
+.decor__knob { fill: var(--accent); stroke: #111; stroke-width: 1.5; }
+.decor__knob--del { fill: #2a2724; stroke: #fff; }
+.decor__cross { stroke: #fff; stroke-width: 1.6; stroke-linecap: round; }
+.decor__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.decor__buttons .button { flex: 1 0 auto; justify-content: center; min-height: 40px; }
+.decor__text {
+  width: 100%; box-sizing: border-box; padding: 9px 11px; resize: vertical; font: 16px/1.4 var(--sans);
+  color: var(--text); background: var(--bg-app); border: 1px solid var(--line-strong); border-radius: var(--radius);
+}
+.decor__text:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.decor__fonts { display: flex; flex-wrap: wrap; gap: 6px; }
+.decor__fonts .chip { font-size: 14px; }
+.decor__field { display: flex; flex-direction: column; gap: 2px; }
+.decor__label { font-size: 13px; color: var(--text-muted); }
+.tint--any { appearance: none; overflow: hidden; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.tint--any::-webkit-color-swatch-wrapper { padding: 7px; }
+.tint--any::-webkit-color-swatch { border: 1px solid #111; border-radius: 50%; }
+.stickers { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; max-height: 232px; overflow-y: auto; }
+.stickers__item {
+  aspect-ratio: 1; display: grid; place-items: center; padding: 0; font-size: 26px; line-height: 1;
+  background: var(--surface); border: 1px solid transparent; border-radius: var(--radius); cursor: pointer;
+}
+.stickers__item:hover { background: var(--surface-hover); }
+.stickers__item canvas { width: 34px; height: 34px; }
+.effects { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.effects__item { display: flex; flex-direction: column; gap: 4px; padding: 3px; font-size: 12px; color: var(--text); background: none; border: 1.5px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.effects__item[data-active] { border-color: var(--accent); }
+.effects__item canvas, .effects__none { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 3px; background: var(--surface); }
+
+/* ── ghép ảnh và chỉnh video: màn hình phủ kín app ── */
+.studio { position: fixed; inset: 0; z-index: 35; display: flex; flex-direction: column; background: var(--bg-app); padding-top: env(safe-area-inset-top); }
+.studio--loading { align-items: center; justify-content: center; color: var(--text-muted); }
+.studio__bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+.studio__bar h2 { margin: 0; font-size: 16px; font-weight: 700; }
+.studio__bar .button { min-height: 40px; }
+.studio__main { flex: 1; min-height: 0; display: flex; }
+.studio__stage { position: relative; flex: 1; min-width: 0; min-height: 0; margin: 16px; display: grid; place-items: center; }
+.studio__canvas { touch-action: none; cursor: grab; display: block; }
+.studio__empty { color: var(--text-muted); font-size: 15px; text-align: center; }
+.studio__busy {
+  position: absolute; inset: auto auto 12px 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
+  padding: 10px 16px; white-space: nowrap; font-size: 14px; background: var(--bg-panel); border: 1px solid var(--line-strong); border-radius: 20px;
+}
+.studio__side {
+  width: 340px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 18px; padding: 16px; overflow-y: auto;
+  border-left: 1px solid var(--line); background: var(--bg-panel); padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+.studio__group { display: flex; flex-direction: column; gap: 10px; }
+.studio__group h3 { margin: 0; font-size: 14px; font-weight: 700; }
+.studio .segmented__item { min-height: 36px; padding-inline: 4px; }
+.layouts { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.layouts__item { flex: 0 0 auto; padding: 4px; background: none; border: 1.5px solid transparent; border-radius: var(--radius); cursor: pointer; }
+.layouts__item rect { fill: var(--line-soft); }
+.layouts__item[aria-checked='true'] { border-color: var(--accent); }
+.layouts__item[aria-checked='true'] rect { fill: var(--accent); }
+@media (max-width: 767px) and (orientation: portrait) {
+  .studio__main { flex-direction: column; }
+  .studio__stage { margin: 10px; flex: 1 1 52%; }
+  .studio__side { width: auto; flex: 0 1 46%; border-left: 0; border-top: 1px solid var(--line); }
+}
+.studio__title { flex: 1; }
+.studio__left { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.studio__empty--over { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 0 20px; }
+.studio__empty--over p { max-width: 420px; margin: 0; line-height: 1.5; }
+.video__frame { position: relative; }
+.video__canvas { display: block; width: 100%; height: 100%; background: #000; }
+.video__transport { display: flex; align-items: center; gap: 12px; padding: 8px 12px; }
+.video__play { min-width: 72px; min-height: 44px; justify-content: center; }
+.video__scrub { flex: 1; min-width: 0; height: 32px; accent-color: var(--accent); touch-action: none; }
+.video__clock { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+.video__strip { display: flex; gap: 6px; padding: 0 12px 10px; overflow-x: auto; }
+.video__clip {
+  flex: 0 0 auto; width: 124px; min-height: 48px; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 9px; text-align: left; font-size: 12px;
+  color: var(--text); background: var(--surface); border: 1.5px solid transparent; border-radius: var(--radius); cursor: pointer;
+}
+.video__clip[aria-selected='true'] { border-color: var(--accent); }
+.video__clip[data-playing] { background: var(--surface-hover); }
+.video__clip-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.video__clip--add { align-items: center; color: var(--text-muted); border: 1.5px dashed var(--line-strong); }
+.video__select { width: 100%; min-height: 40px; padding: 0 10px; font-size: 16px; color: var(--text); background: var(--bg-app); border: 1px solid var(--line-strong); border-radius: var(--radius); }
+.video__tabs { position: sticky; top: -16px; z-index: 2; margin: -16px -16px 0; padding: 6px; border-radius: 0; border-width: 0 0 1px; overflow-x: auto; flex: 0 0 auto; }
+.video__tabs .segmented__item { flex: 1 0 auto; padding-inline: 8px; }
+.video__export {
+  position: absolute; inset: 0; z-index: 5; display: grid; place-items: end center; padding: 20px; background: rgba(11, 10, 8, 0.45);
+}
+.video__export-box {
+  display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 20px; text-align: center;
+  background: var(--bg-panel); border: 1px solid var(--line-strong); border-radius: 8px;
+}
+.video__export-box p { margin: 0; }
+.video__export progress { width: min(340px, 80vw); height: 8px; accent-color: var(--accent); }
+@media (max-width: 767px) and (orientation: portrait) {
+  .studio--video .studio__left { flex: 1 1 56%; }
+  .studio--video .studio__side { flex: 0 1 42%; }
+}
