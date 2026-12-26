@@ -82,7 +82,7 @@ export function PhoneBar() {
         disabled={frames.length < 2}
         aria-label={frames.length > 1 ? `${meta?.name ?? 'Photo'} — choose another photo` : undefined}
       >
-        <span className="phone-bar__name-text">{meta?.name ?? '35mm'}</span>
+        <span className="phone-bar__name-text">{meta?.name ?? 'Chỉnh ảnh'}</span>
         {frames.length > 1 && <span className="mono phone-bar__count">{frames.length}</span>}
       </button>
 

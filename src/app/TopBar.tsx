@@ -80,7 +80,7 @@ export function TopBar() {
       <div className="topbar__lockup">
         <Mark />
         <span className="topbar__wordmark">
-          35mm<span className="topbar__wordmark-tld">.photo</span>
+          Chỉnh ảnh
         </span>
       </div>
       <div className="topbar__rule" />
