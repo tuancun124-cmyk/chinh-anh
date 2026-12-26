@@ -70,3 +70,66 @@ describe('ảnh thật: nắng chiều, nửa mặt tối, đeo kính', () => {
     expect(off(mean(out, inFrame))).toBeLessThan(3)
   })
 })
+
+/**
+ * Mặt vẽ thứ hai: đèn trong nhà, mắt hẹp, bóng mũi đỏ sẫm. Từng làm son dính dưới mũi, mí mắt có quầng cam.
+ */
+describe('ảnh thật: đèn trong nhà, mắt hẹp, bóng mũi đỏ', () => {
+  const f = drawFace({ smile: false, flaws: false })
+  const skin = [226, 184, 160]
+  const eyeHole = (u: number, v: number) => Math.hypot((Math.abs(u) - 0.5) / 0.2, v / 0.055) < 1
+  const lid = (u: number, v: number) => !eyeHole(u, v) && Math.hypot((Math.abs(u) - 0.5) / 0.27, v / 0.14) < 1
+  const noseShade = (u: number, v: number) => Math.abs(u) < 0.3 && v > 0.76 && v < 0.84
+  for (let y = 0; y < f.h; y++)
+    for (let x = 0; x < f.w; x++) {
+      const [u, v] = uv(x, y)
+      const p = (y * f.w + x) * 4
+      const paint = lid(u, v) ? [0.86, 0.84, 0.82] : noseShade(u, v) ? [0.7, 0.55, 0.52] : null
+      if (paint) for (let c = 0; c < 3; c++) f.rgba[p + c] = skin[c] * paint[c]
+    }
+  const a = analyse(f.rgba, f.w, f.h, faceFrame(f.points)!)!
+  const change = (amounts: Partial<BeautyAmounts>, where: (u: number, v: number) => boolean) => {
+    const out = apply(f.rgba, f.w, f.h, a, { ...NO_BEAUTY, ...amounts })
+    let sum = 0, n = 0
+    for (let y = 0; y < f.h; y++)
+      for (let x = 0; x < f.w; x++) {
+        const [u, v] = uv(x, y)
+        if (!where(u, v)) continue
+        const p = (y * f.w + x) * 4
+        for (let c = 0; c < 3; c++) sum += Math.abs(out[p + c] - f.rgba[p + c])
+        n += 3
+      }
+    return sum / n
+  }
+
+  it('son không dính bóng dưới mũi', () => {
+    expect(change({ lips: 100 }, noseShade)).toBeLessThan(0.5)
+    expect(change({ lips: 100 }, (u, v) => lipZone(u, v, 0.8))).toBeGreaterThan(10)
+  })
+
+  it('sáng mắt đổi con mắt, không đổi mí', () => {
+    expect(change({ sparkle: 100 }, eyeHole)).toBeGreaterThan(4)
+    expect(change({ sparkle: 100 }, (u, v) => lid(u, v) && Math.abs(v) > 0.09)).toBeLessThan(1.5)
+  })
+})
+
+it('mảng bóng rộng trên má không bị coi là mụn', () => {
+  const f = drawFace({ smile: false, flaws: false })
+  const inShade = (u: number, v: number) => Math.hypot((u + 0.65) / 0.07, (v - 0.7) / 0.08)
+  for (let y = 0; y < f.h; y++)
+    for (let x = 0; x < f.w; x++) {
+      const [u, v] = uv(x, y)
+      const k = 1 - 0.22 * (1 - smoothstep(0.6, 1.4, inShade(u, v)))
+      for (let c = 0; c < 3; c++) f.rgba[(y * f.w + x) * 4 + c] *= k
+    }
+  const a = analyse(f.rgba, f.w, f.h, faceFrame(f.points)!)!
+  const out = apply(f.rgba, f.w, f.h, a, { ...NO_BEAUTY, blemish: 100 })
+  let most = 0
+  for (let y = 0; y < f.h; y++)
+    for (let x = 0; x < f.w; x++) {
+      const [u, v] = uv(x, y)
+      const i = (y * f.w + x) * 4 + 1
+      if (inShade(u, v) < 2) most = Math.max(most, Math.abs(f.rgba[i] - out[i]))
+    }
+  expect(most).toBeLessThan(6)
+})

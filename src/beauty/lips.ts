@@ -13,7 +13,7 @@ const median = (list: number[]) => list.sort((a, b) => a - b)[list.length >> 1]
  */
 export function findLips(
   img: Float32Array[], w: number, h: number, d: number, us: Float32Array, vs: Float32Array,
-  mask: Float32Array, mouth: [number, number], mouthW: number, skinY: number,
+  mask: Float32Array, mouth: [number, number], mouthW: number, skinY: number, noseV: number,
 ): Float32Array {
   const n = w * h
   const none = new Float32Array(n)
@@ -50,28 +50,59 @@ export function findLips(
   /** Hơi giống môi: chỗ bị đèn chiếu bóng nên bạc màu. */
   const faint = new Float32Array(n)
   for (let i = 0; i < n; i++) {
-    const at = ellipse(us[i], vs[i], mouth[0], mouth[1] + 0.03, mouthW * 0.64, mouthW * 0.4, 0.8, 1.05)
+    let at = ellipse(us[i], vs[i], mouth[0], mouth[1] + 0.03, mouthW * 0.64, mouthW * 0.4, 0.8, 1.05)
     if (at === 0) continue
+    // Bóng dưới mũi cũng đỏ sẫm, nhưng môi không bao giờ lên tới đó.
+    at *= smoothstep(0.35, 0.55, (vs[i] - noseV) / Math.max(0.1, mouth[1] - noseV))
     const like = (dWarm(i) * lw + dCool(i) * lc) / size
     faint[i] = at * smoothstep(0.06, 0.24, like)
-    lips[i] = at * smoothstep(0.3, 0.62, like) * smoothstep(0.1 * skinY, 0.2 * skinY, luma(img[0][i], img[1][i], img[2][i]))
+    lips[i] = at * smoothstep(0.38, 0.68, like) * smoothstep(0.1 * skinY, 0.2 * skinY, luma(img[0][i], img[1][i], img[2][i]))
   }
   // Bỏ các chấm rời, rồi lấp đốm bóng trên môi.
   const one = Math.max(1, Math.round(0.012 * d))
   const three = Math.max(1, Math.round(0.035 * d))
   lips = extreme(extreme(lips, w, h, one, false), w, h, one, true) as Float32Array<ArrayBuffer>
+  lips = keepLarge(lips, w, h)
   lips = extreme(extreme(lips, w, h, three, true), w, h, three, false) as Float32Array<ArrayBuffer>
   // Một bên môi bị bóng đèn làm bạc: nhìn sang bên kia, đối xứng qua giữa miệng.
   const [ax, ay] = axis(us, w)
   const whole = Float32Array.from(lips)
+  // Tâm lấy từ chính môi: mốc khóe miệng của model có thể lệch vài phần trăm.
+  let sum = 0, middle = 0
+  for (let i = 0; i < n; i++) { sum += lips[i]; middle += lips[i] * us[i] }
+  middle = sum > 0 ? middle / sum : mouth[0]
   for (let i = 0; i < n; i++) {
-    if (faint[i] === 0 || lips[i] > 0.9) continue
-    const back = -2 * (us[i] - mouth[0])
+    // Chỉ bù chỗ thật sự bóng; khóe miệng tối là da, không phải môi.
+    const shine = smoothstep(0.85 * skinY, 1.05 * skinY, luma(img[0][i], img[1][i], img[2][i]))
+    if (faint[i] === 0 || shine === 0 || lips[i] > 0.9) continue
+    const back = -2 * (us[i] - middle)
     const x = Math.round((i % w) + back * ax)
     const y = Math.round(Math.floor(i / w) + back * ay)
-    if (x >= 0 && x < w && y >= 0 && y < h) whole[i] = Math.max(lips[i], faint[i] * lips[y * w + x])
+    if (x >= 0 && x < w && y >= 0 && y < h) whole[i] = Math.max(lips[i], shine * faint[i] * lips[y * w + x])
   }
   return boxBlur(whole, w, h, one)
+}
+
+/** Giữ mảng lớn nhất và mảng cỡ tương đương (môi trên, môi dưới khi há miệng). */
+function keepLarge(src: Float32Array, w: number, h: number): Float32Array<ArrayBuffer> {
+  const label = new Int32Array(src.length)
+  const sizes = [0]
+  const stack: number[] = []
+  for (let start = 0; start < src.length; start++) {
+    if (src[start] < 0.3 || label[start]) continue
+    const id = sizes.push(0) - 1
+    label[start] = id
+    stack.push(start)
+    while (stack.length) {
+      const p = stack.pop()!
+      sizes[id]++
+      const x = p % w
+      for (const [q, ok] of [[p - 1, x > 0], [p + 1, x < w - 1], [p - w, p >= w], [p + w, p + w < w * h]] as const)
+        if (ok && src[q] >= 0.3 && !label[q]) { label[q] = id; stack.push(q) }
+    }
+  }
+  const least = 0.25 * sizes.reduce((a, b) => Math.max(a, b), 0)
+  return new Float32Array(src.map((v, i) => (label[i] && sizes[label[i]] >= least ? v : 0)))
 }
 
 /** Đi một đơn vị theo chiều ngang của mặt là bao nhiêu pixel. */

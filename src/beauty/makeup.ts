@@ -22,11 +22,12 @@ const luma = (r: number, g: number, b: number) => 0.299 * r + 0.587 * g + 0.114 
 
 export function makeupMaps(
   img: Float32Array[], w: number, h: number, d: number, m: number, us: Float32Array, vs: Float32Array,
-  mask: Float32Array, mouth: [number, number], mouthW: number, skin: [number, number, number],
+  mask: Float32Array, mouth: [number, number], mouthW: number, skin: [number, number, number], noseV: number,
 ): MakeupMaps {
   const n = w * h
   const skinY = luma(...skin)
-  const lips = findLips(img, w, h, d, us, vs, mask, mouth, mouthW, skinY)
+  const skinTint = Math.max(0.08, (skin[0] - skin[2]) / Math.max(1, skinY))
+  const lips = findLips(img, w, h, d, us, vs, mask, mouth, mouthW, skinY, noseV)
   const blush = new Float32Array(n)
   const contour = new Float32Array(n)
   let bright = new Float32Array(n)
@@ -51,7 +52,12 @@ export function makeupMaps(
     const likeSkin = 1 - smoothstep(14, 34, Math.hypot(0.713 * (r - y) - 0.713 * (skin[0] - skinY), 0.564 * (b - y) - 0.564 * (skin[2] - skinY)))
     bright[i] = likeSkin * smoothstep(0.25 * skinY, 0.45 * skinY, y) * ellipse(u, v, 0, 0.45 * m, 1.5, 1.6 * m, 0.62, 1.05)
     const eye = ellipse(a, v, 0.5, 0, 0.3, 0.15, 0.75, 1.05)
-    if (eye > 0) eyes[i] = eye
+    if (eye > 0) {
+      // Mắt hẹp thì hình bầu dục trùm cả mí. Lòng trắng nhạt màu hơn da, con ngươi tối hơn da.
+      const pale = 1 - smoothstep(0.45, 0.75, (r - b) / Math.max(1, y) / skinTint)
+      const dark = 1 - smoothstep(0.32, 0.5, y / skinY)
+      eyes[i] = eye * Math.max(pale, dark)
+    }
   }
   // Lấp nếp tối nhỏ (khóe miệng, cánh mũi), nếu không chúng thành vết bẩn giữa vùng đã sáng.
   const gap = Math.max(1, Math.round(0.05 * d))
@@ -100,7 +106,7 @@ export function addMakeup(add: Float32Array[], k: MakeupMaps, a: BeautyAmounts) 
     }
     if (kb > 0 && k.blush[i] > 0) {
       const even = luma(PLAIN_SKIN[0], PLAIN_SKIN[1], PLAIN_SKIN[2]) / luma(...cheek)
-      const t = kb * 0.52 * k.blush[i]
+      const t = kb * 0.44 * k.blush[i]
       const before = luma(p[0], p[1], p[2])
       const q = p.map((v, c) => (v * cheek[c] * even) / PLAIN_SKIN[c])
       // Má hồng làm da sẫm đi rất ít, không bao giờ sáng lên.

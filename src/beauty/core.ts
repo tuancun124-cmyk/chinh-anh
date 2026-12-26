@@ -152,7 +152,7 @@ export function analyse(rgba: Uint8ClampedArray, w: number, h: number, full: Fac
   const grown = boxBlur(extreme(chosen, ww, wh, Math.max(1, Math.round(0.025 * d)), true), ww, wh, 0.018 * d)
   const clean = new Float32Array(n)
   for (let i = 0; i < n; i++) clean[i] = mask[i] * Math.max(0, 1 - grown[i] * 2.5)
-  const fill = maskedBlur(img, clean, ww, wh, 0.07 * d)
+  const fill = maskedBlur(img, clean, ww, wh, 0.085 * d)
   const blemish = img.map((p, c) => {
     const out = new Float32Array(n)
     for (let i = 0; i < n; i++) out[i] = Math.min(1, grown[i] * 1.6) * Math.min(1, mask[i] * 1.5) * (fill[c][i] - p[i])
@@ -195,7 +195,7 @@ export function analyse(rgba: Uint8ClampedArray, w: number, h: number, full: Fac
     }
   }
 
-  const makeup = makeupMaps(img, ww, wh, d, m, us, vs, mask, mouthC, mouthW, skin)
+  const makeup = makeupMaps(img, ww, wh, d, m, us, vs, mask, mouthC, mouthW, skin, nose[1])
   return { w: ww, h: wh, scale, frame: full, makeup, smooth, smoothClean, blemish, circles, teeth: whiten(img, ww, wh, f, us, vs, mouthC, mouthW, skinY) }
 }
 
@@ -230,7 +230,10 @@ function compactSpots(score: Float32Array, w: number, h: number, d: number): Flo
   const out = new Float32Array(score.length)
   const seen = new Uint8Array(score.length)
   const stack: number[] = []
-  const biggest = 0.03 * d * d
+  // Rộng hơn thế là bóng đổ trên má. Vá nó thì viền sáng lên còn giữa vẫn tối,
+  // thành một vết bẩn không có trong ảnh gốc.
+  const biggest = 0.0095 * d * d
+  const longest = 0.14 * d
   const smallest = Math.max(3, 0.0003 * d * d)
   for (let start = 0; start < score.length; start++) {
     if (seen[start] || score[start] < 6) continue
@@ -251,7 +254,7 @@ function compactSpots(score: Float32Array, w: number, h: number, d: number): Flo
     const bw = x1 - x0 + 1
     const bh = y1 - y0 + 1
     const compact = blob.length / (bw * bh) > 0.4 && Math.max(bw, bh) / Math.min(bw, bh) < 2.6
-    if (blob.length < smallest || blob.length > biggest || !compact) continue
+    if (blob.length < smallest || blob.length > biggest || Math.max(bw, bh) > longest || !compact) continue
     for (const p of blob) out[p] = smoothstep(4, 11, score[p])
   }
   return out
