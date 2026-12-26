@@ -14,9 +14,9 @@ const ORDER: Detent[] = ['collapsed', 'half', 'full']
  * height leaves a 2:3 frame about 226 points wide. The picture is the thing
  * being edited, so it keeps the larger share until asked otherwise.
  */
-const FRACTION: Record<Detent, number> = { collapsed: 0, half: 0.38, full: 0.68 }
+const FRACTION: Record<Detent, number> = { collapsed: 0, half: 0.42, full: 0.68 }
 /** Enough for the header and one row of controls; `--sheet-collapsed`. */
-const COLLAPSED_PX = 116
+const COLLAPSED_PX = 150
 /** Past this, the flick decides the direction rather than the finish position. */
 const FLICK_VELOCITY = 0.5
 /**

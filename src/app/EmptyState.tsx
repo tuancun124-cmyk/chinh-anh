@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useEditor } from '../editor/edit-stack/store'
-import { StudioButtons } from './Studio'
+import { Home } from './Home'
 import { useIsPhone } from './phone/useLayoutMode'
-import { ADVERTISED_FORMATS } from '../io/formats'
-import { canOpenDirectories, pickDirectory, pickFiles } from '../io/file-system'
+import { pickFiles } from '../io/file-system'
 import * as db from '../storage/indexeddb'
 
 export function EmptyState({ dragging }: { dragging: boolean }) {
@@ -80,34 +79,7 @@ export function EmptyState({ dragging }: { dragging: boolean }) {
 
   return (
     <div className="empty" data-dragging={dragging || undefined}>
-      <div className="dropzone">
-        {/* The arrow and the headline are both instructions to drag a file in,
-            which is a gesture a phone does not have. There the button below is
-            the only way in, so the copy points at it instead. */}
-        {!phone && (
-          <div className="dropzone__icon" aria-hidden>
-            ↓
-          </div>
-        )}
-        <div className="dropzone__copy">
-          <h1>{phone ? 'Pick a photo to start' : 'Drop a photo to start'}</h1>
-          <p>Raw development, GPU colour grading and export, right in this browser tab. Nothing to install.</p>
-        </div>
-        <div className="dropzone__actions">
-          <button className="button button--accent button--lg" onClick={() => void pickFiles().then(openFiles)}>
-            Choose photos…
-          </button>
-          {!phone && <button
-            className="button button--lg"
-            onClick={() => void pickDirectory().then((files) => openFiles(files, { replace: true }))}
-            title={canOpenDirectories() ? undefined : 'Your browser will ask for the files instead'}
-          >
-            Open a folder
-          </button>}
-          <StudioButtons />
-        </div>
-        <span className="mono dropzone__formats">{ADVERTISED_FORMATS}</span>
-      </div>
+      <Home phone={phone} />
 
       {!phone && recents.length > 0 && (
         <section className="recents">

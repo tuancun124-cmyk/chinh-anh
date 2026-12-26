@@ -14,12 +14,18 @@
    * toolbar on its own; the matching constants in useSheetDrag decide which
    * detent a release lands on, and the two are meant to agree.
    */
-  --sheet-collapsed: 116px;
-  --sheet-half: 38dvh;
+  --sheet-collapsed: 150px;
+  --sheet-half: 42dvh;
   --sheet-full: 68dvh;
-  --tabs-h: 62px;
+  --tabs-h: 168px;
   /* Overridden below by whichever detent is open; 0 when no tool is. */
   --detent-h: 0px;
+  /* Chiều cao phần dưới ảnh: hàng công cụ, hoặc khay đang mở. */
+  --dock-h: var(--tabs-h);
+
+  /* Phông của máy: trên iPhone là San Francisco, nhìn như app cài sẵn. */
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, Roboto, sans-serif;
+  font-family: var(--sans);
 
   display: flex;
   flex-direction: column;
@@ -60,9 +66,9 @@
   align-items: center;
   gap: 2px;
   padding: 6px 8px;
-  background: var(--bg-panel);
-  border-bottom: 1px solid var(--line);
+  background: var(--bg-app);
 }
+.phone-bar .icon-button, .stage-bar .icon-button { width: 44px; height: 44px; }
 
 .phone-bar__name {
   flex: 1;
@@ -99,15 +105,7 @@
 
 .phone-bar__menu { position: relative; display: flex; }
 
-/* The one filled button on the screen. Export is the point of the app, and a
-   bare icon among four other bare icons would not read as the way out. */
-.phone-bar__export {
-  color: var(--bg-app);
-  background: var(--accent);
-  border-color: transparent;
-  margin-left: 4px;
-}
-.phone-bar__export:hover:not(:disabled) { background: var(--accent-hover); }
+.phone-bar__export { margin-left: 6px; min-height: 40px; gap: 6px; padding-inline: 14px; font-size: 15px; font-weight: 600; }
 
 /* Anchored to the bar's right edge rather than the button's, so a menu wider
    than the button cannot run off the screen. */
@@ -121,51 +119,36 @@
 
 /* ───────────────────────────── tool tabs ───────────────────────────── */
 
-.phone-tabs {
-  flex: 0 0 auto;
-  display: flex;
-  gap: 2px;
-  padding: 4px 6px;
-  background: var(--bg-panel);
-  border-top: 1px solid var(--line);
-  overflow-x: auto;
-  /* Horizontal only, and the swipe must not turn into a page gesture at the
-     ends of the strip. */
-  touch-action: pan-x;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+.phone-tabs { flex: 0 0 auto; min-width: 0; background: var(--bg-app); }
+.phone-tabs__groups { display: flex; border-top: 1px solid var(--line); padding: 0 6px; }
+.phone-tabs__group {
+  position: relative; flex: 1 1 auto; min-height: 44px; padding: 0 6px; font-size: 14px; white-space: nowrap;
+  color: var(--text-muted); background: none; border: 0; cursor: pointer;
 }
-.phone-tabs::-webkit-scrollbar { display: none; }
+.phone-tabs__group[data-active] { color: var(--text); font-weight: 700; }
+.phone-tabs__group[data-active]::after {
+  content: ''; position: absolute; left: 50%; bottom: 3px; width: 22px; height: 2px; margin-left: -11px; border-radius: 1px; background: var(--accent);
+}
 
-.phone-tab {
-  position: relative;
-  flex: 0 0 auto;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  min-width: 62px;
-  padding: 8px 10px 7px;
-  font-size: 11px;
-  color: var(--text-dim);
-  background: none;
-  border: none;
-  border-radius: var(--radius);
-  cursor: pointer;
+/* Hàng biểu tượng: dùng cho cả bảng công cụ lẫn hàng chọn thanh kéo. */
+.icon-strip {
+  position: relative; display: flex; padding: 2px 6px; overflow-x: auto; touch-action: pan-x; overscroll-behavior-x: contain; scrollbar-width: none;
 }
-.phone-tab[data-open] { color: var(--accent-text); background: var(--accent-tint); }
-.phone-tab__label { white-space: nowrap; }
+.icon-strip::-webkit-scrollbar { display: none; }
+.icon-strip__item {
+  position: relative; flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  min-width: 62px; height: 70px; padding: 0 5px; font-size: 12px; white-space: nowrap; color: var(--text); background: none; border: 0;
+  border-radius: var(--radius); cursor: pointer;
+}
+.icon-strip__item:active { background: var(--surface); }
+.icon-strip__item:disabled { opacity: 0.4; cursor: default; }
+.icon-strip__item[data-active], .icon-strip__item--hero { color: var(--accent-text); }
+.icon-strip__item .spinner { width: 24px; height: 24px; }
+.icon-strip__dot { position: absolute; top: 8px; left: calc(50% + 15px); width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 
-/* Top-right of the icon, where it cannot be mistaken for part of the label. */
-.phone-tab__dot {
-  position: absolute;
-  top: 6px;
-  right: 10px;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--accent);
-}
+.stage-bar { display: flex; align-items: center; padding: 0 6px; min-height: 44px; }
+.stage-bar__mid { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; align-self: stretch; }
+.stage-bar__split[data-on] { color: var(--accent-text); }
 
 /* ───────────────────────────── tool sheet ───────────────────────────── */
 
@@ -180,11 +163,13 @@
   flex-direction: column;
   min-height: 0;
   height: var(--sheet-h, var(--detent-h));
-  background: var(--bg-panel);
-  border-top: 1px solid var(--line);
+  background: var(--bg-app);
   transition: height 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
+
+/* Bảng chỉ có một thanh kéo: cao vừa nội dung, ảnh được nhiều chỗ hơn. */
+.phone-sheet[data-detent='fit'] { height: auto; max-height: 60dvh; transition: none; }
 
 /* The finger is already doing the animating. */
 .phone-sheet[data-dragging] { transition: none; }
@@ -193,42 +178,24 @@
   .phone-sheet { transition: none; }
 }
 
-.phone-sheet__head {
-  flex: 0 0 auto;
-  padding: 0 10px 8px 14px;
-  border-bottom: 1px solid var(--line-hair);
-  /* This is a drag target we own outright; the browser must not read a vertical
-     swipe here as a scroll first. */
-  touch-action: none;
-}
+.phone-sheet__head { flex: 0 0 auto; }
+/* This is a drag target we own outright; the browser must not read a vertical
+   swipe here as a scroll first. */
+.phone-sheet__handle { flex: 1; align-self: stretch; display: grid; place-items: center; touch-action: none; cursor: ns-resize; }
+.phone-sheet__grab { width: 36px; height: 4px; border-radius: 2px; background: var(--line-soft); }
+.phone-sheet__reset { min-height: 44px; padding: 0 10px; }
 
-/* The grabber. Inert for now; it becomes the drag target. */
-.phone-sheet__grab {
-  display: block;
-  width: 36px;
-  height: 4px;
-  margin: 7px auto 6px;
-  border-radius: 2px;
-  background: var(--line-strong);
-}
-
-.phone-sheet__row { display: flex; align-items: center; gap: 10px; }
-.phone-sheet__title {
-  flex: 1;
-  min-width: 0;
-  margin: 0;
-  font-size: 15px;
-  font-weight: 700;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+.phone-sheet__foot { flex: 0 0 auto; display: flex; align-items: center; padding: 0 6px 2px; }
+.phone-sheet__end { width: 52px; height: 46px; display: grid; place-items: center; color: var(--text); background: none; border: 0; border-radius: var(--radius); cursor: pointer; }
+.phone-sheet__end:active { background: var(--surface); }
+.phone-sheet__end--apply { color: var(--accent-text); }
+.phone-sheet__title { flex: 1; min-width: 0; margin: 0; font-size: 15px; font-weight: 600; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .phone-sheet__body {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 12px 14px 16px;
+  padding: 8px 14px 12px;
   /* Scrolling to the end of a tool must not drag the whole app off the top of
      the screen behind it. */
   overscroll-behavior-y: contain;
@@ -246,8 +213,46 @@
 .phone-sheet .tool__footer-row > * { flex: 0 0 auto; }
 .phone-sheet .tool__hint--inline { min-width: 0; }
 
-/* Opted out of the sheet drag, so they stay buttons rather than handles. */
-.phone-sheet__actions { display: flex; align-items: center; gap: 8px; flex: 0 0 auto; }
+/* Thanh kéo to hơn cho ngón tay: rãnh trắng, núm tròn, vùng chạm 44px. */
+.phone-sheet .slider { min-height: 44px; }
+.phone-sheet .slider__fill { background: var(--text); }
+.phone-sheet .slider__thumb { width: 22px; height: 22px; margin: -11px 0 0 -11px; }
+.phone-sheet .slider__input { inset: -21px 0; height: 45px; }
+
+.phone-sheet .slider__value { min-height: 0; }
+
+/* Mục đã nói rõ đang làm gì thì không hiện lại hàng chọn của bảng gốc. */
+.phone-sheet:is([data-entry='blur'], [data-entry='mosaic']) .tool__group:first-child > .segmented,
+.phone-sheet[data-entry='heal'] .tool__group:first-child > .segmented > :nth-child(n + 3),
+.phone-sheet[data-entry='legs'] .segmented,
+.phone-sheet[data-entry='reshape'] .segmented > :last-child,
+.phone-sheet:is([data-entry='text'], [data-entry='sticker'], [data-entry='draw']) .tool__group > .segmented:first-child { display: none; }
+
+/* Tên đã nằm dưới biểu tượng đang chọn, nên nhường chỗ cho thanh kéo. */
+.picker .slider__label { display: none; }
+.picker { display: flex; flex-direction: column; gap: 4px; }
+.picker__control { padding: 0 4px; }
+.picker .tints { flex-wrap: nowrap; overflow-x: auto; margin-inline: -18px; padding: 6px 18px; scrollbar-width: none; touch-action: pan-x; }
+.picker .tint { flex: 0 0 auto; width: 36px; height: 36px; }
+.picker__actions { display: flex; justify-content: space-between; gap: 12px; padding: 0 4px; }
+.picker__actions .link-button { min-height: 40px; }
+.picker__status { margin: 0; padding: 2px 4px 4px; font-size: 13px; color: var(--text-muted); }
+.picker .icon-strip, .looks-strip__row, .text-tabs { margin-inline: -14px; }
+
+.text-tabs { display: flex; overflow-x: auto; padding: 0 8px; scrollbar-width: none; touch-action: pan-x; }
+.text-tabs::-webkit-scrollbar { display: none; }
+.text-tabs__item { flex: 0 0 auto; min-height: 44px; padding: 0 10px; font-size: 14px; white-space: nowrap; color: var(--text-muted); background: none; border: 0; cursor: pointer; }
+.text-tabs__item[data-active] { color: var(--accent-text); font-weight: 600; }
+.looks-strip .slider { padding: 0 4px; }
+.looks-strip__row { display: flex; gap: 8px; padding: 4px 14px 2px; overflow-x: auto; scrollbar-width: none; touch-action: pan-x; overscroll-behavior-x: contain; }
+.looks-strip__row::-webkit-scrollbar { display: none; }
+.looks-strip__row .look { flex: 0 0 76px; min-width: 0; }
+.looks-strip__row .look__swatch { aspect-ratio: 1; border-radius: 8px; }
+
+/* Bảng gốc trong khay: nút chọn đủ to cho ngón tay. */
+.phone-sheet .segmented__item, .phone-sheet .chip { min-height: 40px; }
+.phone .empty { padding: 12px 20px 28px; justify-content: safe center; overflow-y: auto; }
+.phone-bar__name:disabled .phone-bar__name-text { color: var(--text); font-size: 17px; font-weight: 700; }
 
 /* ───────────────────────────── odds and ends ───────────────────────────── */
 
@@ -257,7 +262,7 @@
  * the sheet and the home indicator, so it rides up as the sheet grows.
  */
 .phone .toasts {
-  bottom: calc(env(safe-area-inset-bottom) + var(--tabs-h) + var(--detent-h) + 14px);
+  bottom: calc(env(safe-area-inset-bottom) + var(--dock-h) + 14px);
   width: calc(100% - 24px);
 }
 
@@ -269,6 +274,8 @@
 .phone:has(.phone-sheet[data-detent='collapsed']) { --detent-h: var(--sheet-collapsed); }
 .phone:has(.phone-sheet[data-detent='half']) { --detent-h: var(--sheet-half); }
 .phone:has(.phone-sheet[data-detent='full']) { --detent-h: var(--sheet-full); }
+.phone:has(.phone-sheet[data-detent='fit']) { --detent-h: 270px; }
+.phone:has(.phone-sheet) { --dock-h: var(--detent-h); }
 
 /* ───────────────────────────── landscape ───────────────────────────── */
 
@@ -305,15 +312,22 @@
     border-left: 1px solid var(--line);
     transition: none;
   }
-  .phone-sheet__head { touch-action: auto; }
-  .phone-sheet__grab { display: none; }
 
   /* The sheet is beside the toast, not under it. */
-  .phone .toasts { bottom: calc(env(safe-area-inset-bottom) + var(--tabs-h) + 14px); }
+  .phone .toasts { bottom: calc(env(safe-area-inset-bottom) + 70px); }
 
-  /* Short screen: the strip loses its labels before it loses its icons. */
-  .phone-tabs { padding: 2px 6px; }
-  .phone-tab { min-width: 54px; padding: 6px 9px 5px; }
+  /* Màn hình thấp: nhãn nằm cạnh biểu tượng, nhóm và công cụ chung một hàng. */
+  .phone-tabs { display: flex; align-items: center; border-top: 1px solid var(--line); }
+  .phone-tabs .stage-bar { padding-right: 0; }
+  .phone-tabs__groups { flex: 0 0 auto; border: 0; }
+  .phone-tabs__tools { flex: 1; min-width: 0; }
+  .icon-strip__item { height: 52px; min-width: 62px; gap: 3px; }
+  .phone-sheet[data-detent] { max-height: none; }
+  .phone .home { gap: 16px; }
+  .phone .home__quick { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .phone .home__tile { width: 52px; height: 52px; }
+  .phone .home__main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .phone .home__button--photo { grid-column: auto; min-height: 52px; }
 }
 
 /* ───────────────────────────── library ───────────────────────────── */
@@ -379,7 +393,6 @@
 /* Nút giữ để xem trước: vùng chạm đủ to, giữ lâu không bật menu của iOS. */
 .beauty__peek { min-height: 40px; touch-action: none; -webkit-touch-callout: none; }
 .beauty__status { text-transform: none; letter-spacing: 0; font-weight: 500; }
-.phone-tab--one-tap { color: var(--accent-text); }
 .beauty__one-tap { width: 100%; justify-content: center; min-height: 44px; }
 
 .segmented--wrap { flex-wrap: wrap; }
@@ -388,7 +401,7 @@
 .tint { width: 32px; height: 32px; padding: 0; border: 2px solid var(--line-strong); border-radius: 50%; cursor: pointer; }
 .tint[aria-checked='true'] { border-color: var(--text); box-shadow: 0 0 0 2px var(--accent); }
 .tint:disabled { opacity: 0.4; cursor: default; }
-.reshape__band { fill: rgba(201, 162, 39, 0.12); }
+.reshape__band { fill: rgba(225, 29, 72, 0.12); }
 .reshape__line { stroke: var(--accent); stroke-width: 2; }
 .reshape__knob { fill: var(--accent); stroke: #111; stroke-width: 1.5; }
 .reshape__label { fill: #fff; font-size: 13px; paint-order: stroke; stroke: rgba(0, 0, 0, 0.7); stroke-width: 3px; }

@@ -1,66 +1,60 @@
-import { useEffect, useMemo, useRef } from 'react'
-import { IconSparkle } from '../ui/icons'
+import { useEffect, useRef } from 'react'
 import { useEditor } from '../../editor/edit-stack/store'
-import { availableTools } from '../../editor/tools/registry'
+import { getTool } from '../../editor/tools/registry'
+import { Glyph } from '../ui/glyphs'
+import { IconSparkle } from '../ui/icons'
+import { isEntryDirty, launch, ONE_TAP, TABS, useMenu } from './menu'
+import { StageBar } from './StageBar'
 
 /**
- * Every tool, in one scrolling strip.
- *
- * The desktop splits these in two — nine panels that sit open in the rail, and
- * two that take the rail over with an apply/discard pair. That split exists
- * because the rail is always on screen, and a phone has no such place. So all
- * of them become the same thing here: tap to open into the sheet, tap again to
- * close, commit or cancel explicitly. `openTool` already carries that
- * behaviour for any tool — the only tool-specific lines it has are turning the
- * crop box on and picking a mask.
- *
- * Eleven tools do not fit across 390 points and will not be made to. The strip
- * scrolls, and the active tool is scrolled to the middle so the ones on either
- * side of it stay in view.
+ * Hàng nhóm rồi hàng biểu tượng, chỉ hiện khi chưa mở công cụ nào. Mở một mục
+ * thì cả khối này nhường chỗ cho khay của mục đó, như EPIK và Wink.
  */
 export function PhoneTabs() {
   const meta = useEditor((s) => s.photo?.meta ?? null)
   const edits = useEditor((s) => s.edits)
-  const activeTool = useEditor((s) => s.activeTool)
-  const openTool = useEditor((s) => s.openTool)
-
-  const tools = useMemo(() => availableTools(meta), [meta])
-  const oneTap = useEditor((s) => s.beautifyOneTap)
   const busy = useEditor((s) => s.oneTapBusy)
-  const ref = useRef<HTMLDivElement>(null)
+  const { tab, entry } = useMenu()
+  const strip = useRef<HTMLDivElement>(null)
+  const current = TABS.find((t) => t.id === tab)!
+  const entries = current.entries.filter((e) => getTool(e.tool)!.available?.(meta) ?? true)
 
+  // Đóng công cụ thì quay về đúng chỗ vừa bấm, không phải cuộn tìm lại.
   useEffect(() => {
-    if (!activeTool) return
-    const el = ref.current?.querySelector(`[data-tool="${activeTool}"]`)
-    el?.scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'smooth' })
-  }, [activeTool])
+    const el = strip.current
+    if (!el) return
+    const at = el.querySelector<HTMLElement>(`[data-entry="${entry}"]`)
+    el.scrollLeft = at ? at.offsetLeft - (el.clientWidth - at.offsetWidth) / 2 : 0
+  }, [tab, entry])
 
   return (
-    <nav className="phone-tabs" ref={ref} aria-label="Tools">
-      <button className="phone-tab phone-tab--one-tap" onClick={() => void oneTap()} disabled={busy} aria-label="Làm đẹp 1 chạm">
-        <span className="tool-icon">{busy ? <span className="spinner" /> : <IconSparkle size={19} />}</span>
-        <span className="phone-tab__label">1 chạm</span>
-      </button>
-      {tools.map((tool) => {
-        const open = activeTool === tool.id
-        return (
-          <button
-            key={tool.id}
-            className="phone-tab"
-            data-tool={tool.id}
-            data-open={open || undefined}
-            aria-pressed={open}
-            onClick={() => openTool(tool.id)}
-          >
-            <span className="tool-icon" data-ai={tool.ai || undefined}>
-              <tool.Icon size={19} />
-              {tool.ai && <IconSparkle size={8} className="tool-icon__ai" />}
-            </span>
-            <span className="phone-tab__label">{tool.short ?? tool.label}</span>
-            {tool.isDirty(edits) && <span className="phone-tab__dot" aria-label="has edits" />}
+    <nav className="phone-tabs" aria-label="Tools">
+      <StageBar />
+      <div className="phone-tabs__groups" role="group" aria-label="Nhóm công cụ">
+        {TABS.map((t) => (
+          <button key={t.id} className="phone-tabs__group" data-active={t.id === tab || undefined} aria-pressed={t.id === tab} onClick={() => useMenu.setState({ tab: t.id })}>
+            {t.label}
           </button>
-        )
-      })}
+        ))}
+      </div>
+      <div className="icon-strip phone-tabs__tools" ref={strip}>
+        {tab === 'beauty' && (
+          <button className="icon-strip__item icon-strip__item--hero" onClick={() => launch(ONE_TAP)} disabled={busy} aria-label="Làm đẹp 1 chạm">
+            {busy ? <span className="spinner" /> : <IconSparkle size={24} />}
+            <span>1 chạm</span>
+          </button>
+        )}
+        {entries.map((e) => {
+          const { Icon } = getTool(e.tool)!
+          return (
+            <button key={e.id} className="icon-strip__item" data-entry={e.id} onClick={() => launch(e.id)}>
+              {e.glyph ? <Glyph name={e.glyph} size={24} /> : <Icon size={24} />}
+              <span>{e.label}</span>
+              {isEntryDirty(e, edits) && <i className="icon-strip__dot" aria-label="has edits" />}
+            </button>
+          )
+        })}
+      </div>
     </nav>
   )
 }

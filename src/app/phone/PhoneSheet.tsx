@@ -2,8 +2,10 @@ import { useRef } from 'react'
 import { useEditor } from '../../editor/edit-stack/store'
 import { getTool } from '../../editor/tools/registry'
 import { IconCheck, IconCross } from '../ui/icons'
-import { useSheetDrag } from './useSheetDrag'
+import { entryFor, isEntryDirty, resetEntry, useMenu } from './menu'
+import { StageBar } from './StageBar'
 import { useIsLandscape } from './useLayoutMode'
+import { useSheetDrag } from './useSheetDrag'
 
 /**
  * The open tool's controls, under the picture.
@@ -12,9 +14,11 @@ import { useIsLandscape } from './useLayoutMode'
  * viewport derives fit, pan limits and the crop box's centring from a
  * ResizeObserver on its own box, so a sheet that covered part of the picture
  * without shortening the stage would leave all three aiming at a region behind
- * it — the photo would centre under the sheet and pinch would anchor to points
- * nobody can see. Taking real height costs the picture some room and gets all
- * of that right for nothing.
+ * it. Taking real height costs the picture some room and gets all of that
+ * right for nothing.
+ *
+ * Mục có bảng riêng thì khay cao vừa nội dung; mục dùng bảng gốc thì kéo được
+ * ba nấc như trước. Hủy và xong nằm ở đáy, đúng chỗ ngón cái.
  */
 export function PhoneSheet() {
   const activeTool = useEditor((s) => s.activeTool)
@@ -23,73 +27,42 @@ export function PhoneSheet() {
   const update = useEditor((s) => s.update)
   const edits = useEditor((s) => s.edits)
   const changed = useEditor((s) => s.toolChanged())
+  const entryId = useMenu((s) => s.entry)
 
   const ref = useRef<HTMLElement>(null)
   const { detent, handlers } = useSheetDrag(ref)
-  /*
-   * No detents on a phone held sideways. The sheet becomes a column beside the
-   * picture there, so resizing it would be a horizontal drag — the same axis
-   * every slider inside it is dragged on. In portrait the two axes are at right
-   * angles, and that is the whole reason dragging the header is safe.
-   */
+  // No detents on a phone held sideways: the sheet is a column beside the
+  // picture there, and resizing it would share an axis with every slider.
   const landscape = useIsLandscape()
 
   const tool = getTool(activeTool)
-  if (!tool) return null
+  const entry = entryFor(entryId, activeTool)
+  if (!tool || !entry) return null
+  const fit = Boolean(entry.Body)
+  const drag = !fit && !landscape
+  const Body = entry.Body ?? tool.Content
 
   return (
-    <section
-      ref={ref}
-      className="phone-sheet"
-      data-detent={landscape ? 'fixed' : detent}
-      aria-label={`${tool.label} controls`}
-    >
-      {/*
-        The whole header is the drag target, not just the grabber: a 4-point bar
-        is a signpost, not a handful. The buttons inside it stop the gesture
-        themselves, so a tap on apply is a tap and not a one-pixel drag.
-      */}
-      <header className="phone-sheet__head" {...(landscape ? {} : handlers)}>
-        <span className="phone-sheet__grab" aria-hidden />
-
-        <div className="phone-sheet__row">
-          <h2 className="phone-sheet__title">{tool.label}</h2>
-
-          {/* Only the controls opt out of the drag — the grabber, the title and
-              the space around them are all handle, because a 4-point bar is
-              too small a thing to have to hit. */}
-          <div className="phone-sheet__actions" onPointerDown={(e) => e.stopPropagation()}>
-            <button
-              className="link-button"
-              disabled={!tool.isDirty(edits)}
-              onClick={() => update(tool.reset(edits), `reset-${tool.id}`)}
-            >
-              Reset
-            </button>
-
-            <button
-              className="icon-button icon-button--discard"
-              onClick={discardTool}
-              title={changed ? 'Discard these changes' : 'Close'}
-              aria-label={changed ? 'Discard changes' : 'Close'}
-            >
-              <IconCross />
-            </button>
-            <button
-              className="icon-button icon-button--apply"
-              onClick={applyTool}
-              title="Apply and close"
-              aria-label="Apply and close"
-            >
-              <IconCheck />
-            </button>
-          </div>
-        </div>
+    <section ref={ref} className="phone-sheet" data-entry={entry.id} data-detent={landscape ? 'fixed' : fit ? 'fit' : detent} aria-label={entry.label}>
+      <header className="phone-sheet__head">
+        <StageBar>
+          {/* Cả khoảng giữa là tay nắm, không chỉ vạch 4 điểm. */}
+          {drag && <div className="phone-sheet__handle" {...handlers}><span className="phone-sheet__grab" aria-hidden /></div>}
+          <button className="link-button phone-sheet__reset" disabled={!isEntryDirty(entry, edits)} onClick={() => update(resetEntry(entry, edits), `reset-${entry.id}`)}>
+            Reset
+          </button>
+        </StageBar>
       </header>
 
-      <div className="phone-sheet__body">
-        <tool.Content />
+      <div className="phone-sheet__body" key={entry.id}>
+        <Body />
       </div>
+
+      <footer className="phone-sheet__foot">
+        <button className="phone-sheet__end" onClick={discardTool} aria-label={changed ? 'Discard changes' : 'Close'}><IconCross size={20} /></button>
+        <h2 className="phone-sheet__title">{entry.label}</h2>
+        <button className="phone-sheet__end phone-sheet__end--apply" onClick={applyTool} aria-label="Apply and close"><IconCheck size={22} /></button>
+      </footer>
     </section>
   )
 }

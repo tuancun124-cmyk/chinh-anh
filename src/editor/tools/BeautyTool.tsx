@@ -4,24 +4,31 @@ import { BLUSH_COLORS, hasBeauty, LIP_COLORS, type BeautyKey, type Tint } from '
 import { facesFor } from '../../beauty/beauty'
 import { denoiseFrameKey } from '../../denoise/inline'
 import { useEditor } from '../edit-stack/store'
+import type { GlyphName } from '../../app/ui/glyphs'
+import { create } from 'zustand'
 
-type Group = 'skin' | 'shape' | 'makeup'
+/** Nhóm đang mở; để ngoài component cho trang chủ chọn trước được. */
+export const useBeautyUi = create<{ group: Group; setGroup: (group: Group) => void }>((set) => ({
+  group: 'skin', setGroup: (group) => set({ group }),
+}))
+
+export type Group = 'skin' | 'shape' | 'makeup'
 const GROUPS: [Group, string][] = [['skin', 'Da'], ['shape', 'Nét mặt'], ['makeup', 'Trang điểm']]
-const CONTROLS: { group: Group; key: BeautyKey; label: string; min?: number }[] = [
-  { group: 'skin', key: 'smooth', label: 'Mịn da' },
-  { group: 'skin', key: 'blemish', label: 'Xóa mụn' },
-  { group: 'skin', key: 'circles', label: 'Quầng thâm' },
-  { group: 'skin', key: 'bright', label: 'Sáng da' },
-  { group: 'skin', key: 'teeth', label: 'Trắng răng' },
-  { group: 'shape', key: 'slim', label: 'Thon mặt' },
-  { group: 'shape', key: 'eyes', label: 'Mắt to' },
-  { group: 'shape', key: 'nose', label: 'Mũi thon' },
-  { group: 'shape', key: 'chin', label: 'Cằm', min: -100 },
-  { group: 'shape', key: 'mouth', label: 'Miệng', min: -100 },
-  { group: 'makeup', key: 'lips', label: 'Son môi' },
-  { group: 'makeup', key: 'blush', label: 'Má hồng' },
-  { group: 'makeup', key: 'contour', label: 'Tạo khối' },
-  { group: 'makeup', key: 'sparkle', label: 'Sáng mắt' },
+export const CONTROLS: { group: Group; key: BeautyKey; glyph: GlyphName; label: string; min?: number }[] = [
+  { group: 'skin', key: 'smooth', glyph: 'smooth', label: 'Mịn da' },
+  { group: 'skin', key: 'blemish', glyph: 'blemish', label: 'Xóa mụn' },
+  { group: 'skin', key: 'circles', glyph: 'circles', label: 'Quầng thâm' },
+  { group: 'skin', key: 'bright', glyph: 'bright', label: 'Sáng da' },
+  { group: 'skin', key: 'teeth', glyph: 'teeth', label: 'Trắng răng' },
+  { group: 'shape', key: 'slim', glyph: 'slim', label: 'Thon mặt' },
+  { group: 'shape', key: 'eyes', glyph: 'eyes', label: 'Mắt to' },
+  { group: 'shape', key: 'nose', glyph: 'nose', label: 'Mũi thon' },
+  { group: 'shape', key: 'chin', glyph: 'chin', label: 'Cằm', min: -100 },
+  { group: 'shape', key: 'mouth', glyph: 'mouth', label: 'Miệng', min: -100 },
+  { group: 'makeup', key: 'lips', glyph: 'lips', label: 'Son môi' },
+  { group: 'makeup', key: 'blush', glyph: 'blush', label: 'Má hồng' },
+  { group: 'makeup', key: 'contour', glyph: 'contour', label: 'Tạo khối' },
+  { group: 'makeup', key: 'sparkle', glyph: 'sparkle', label: 'Sáng mắt' },
 ]
 
 function Swatches({ label, colors, value, disabled, onPick }: {
@@ -39,16 +46,28 @@ function Swatches({ label, colors, value, disabled, onPick }: {
   )
 }
 
-export function BeautyTool() {
+/** Bảng màu của son và má hồng; thanh khác thì không có gì. */
+export function BeautyTints({ control: key, disabled }: { control: BeautyKey; disabled: boolean }) {
   const beauty = useEditor((s) => s.edits.beauty)
   const update = useEditor((s) => s.update)
+  if (key !== 'lips' && key !== 'blush') return null
+  const lips = key === 'lips'
+  return (
+    <Swatches
+      label={lips ? 'Màu son' : 'Màu má hồng'}
+      colors={lips ? LIP_COLORS : BLUSH_COLORS}
+      value={lips ? beauty.lipColor : beauty.blushColor}
+      disabled={disabled}
+      // Chọn màu khi thanh còn ở 0 thì bật luôn, không thì bấm mà chẳng thấy gì.
+      onPick={(i) => update({ beauty: { ...beauty, [lips ? 'lipColor' : 'blushColor']: i, [key]: beauty[key] || 60 } }, `beauty-tint-${key}-${i}`)}
+    />
+  )
+}
+
+/** Ảnh có mặt người không, và câu báo cho người dùng. */
+export function useFaces() {
   const photo = useEditor((s) => s.photo)
   const frameKey = useEditor((s) => (s.photo ? denoiseFrameKey(s.photo.frameId, s.edits) : ''))
-  const peeking = useEditor((s) => s.beautyPeek)
-  const setPeek = useEditor((s) => s.setBeautyPeek)
-  const oneTap = useEditor((s) => s.beautifyOneTap)
-  const busy = useEditor((s) => s.oneTapBusy)
-  const [group, setGroup] = useState<Group>('skin')
   const [found, setFound] = useState<{ key: string; count: number | null } | null>(null)
 
   const source = photo?.preview
@@ -63,9 +82,6 @@ export function BeautyTool() {
     return () => { live = false }
   }, [source, orientation, frameKey])
 
-  // Rời bảng khi đang giữ nút thì không được kẹt ở ảnh gốc.
-  useEffect(() => () => setPeek(false), [setPeek])
-
   const known = found?.key === frameKey ? found : null
   const none = known?.count === 0
   const status = !known
@@ -75,6 +91,21 @@ export function BeautyTool() {
       : none
         ? 'Không thấy khuôn mặt nào trong ảnh. Mặt cần nhìn thẳng hoặc hơi nghiêng và không quá nhỏ.'
         : `Tìm thấy ${known.count} khuôn mặt`
+  return { none, status }
+}
+
+export function BeautyTool() {
+  const beauty = useEditor((s) => s.edits.beauty)
+  const update = useEditor((s) => s.update)
+  const peeking = useEditor((s) => s.beautyPeek)
+  const setPeek = useEditor((s) => s.setBeautyPeek)
+  const oneTap = useEditor((s) => s.beautifyOneTap)
+  const busy = useEditor((s) => s.oneTapBusy)
+  const { group, setGroup } = useBeautyUi()
+  const { none, status } = useFaces()
+
+  // Rời bảng khi đang giữ nút thì không được kẹt ở ảnh gốc.
+  useEffect(() => () => setPeek(false), [setPeek])
 
   return (
     <div className="tool">
@@ -114,16 +145,7 @@ export function BeautyTool() {
                 format={(v) => formatPlain(v)}
                 onChange={(v) => update({ beauty: { ...useEditor.getState().edits.beauty, [key]: v } }, `beauty-${key}`)}
               />
-              {(key === 'lips' || key === 'blush') && (
-                <Swatches
-                  label={key === 'lips' ? 'Màu son' : 'Màu má hồng'}
-                  colors={key === 'lips' ? LIP_COLORS : BLUSH_COLORS}
-                  value={key === 'lips' ? beauty.lipColor : beauty.blushColor}
-                  disabled={none}
-                  // Chọn màu khi thanh còn ở 0 thì bật luôn, không thì bấm mà chẳng thấy gì.
-                  onPick={(i) => update({ beauty: { ...beauty, [key === 'lips' ? 'lipColor' : 'blushColor']: i, [key]: beauty[key] || 60 } }, `beauty-tint-${key}-${i}`)}
-                />
-              )}
+              <BeautyTints control={key} disabled={none} />
             </div>
           ))}
           {group === 'skin' && <p className="tool__hint">Xóa mụn có thể làm mờ cả nốt ruồi nhỏ. Muốn giữ nốt ruồi thì giảm thanh này và dùng Xóa vết cho từng nốt mụn.</p>}

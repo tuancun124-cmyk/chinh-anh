@@ -69,7 +69,7 @@ export function CollageStudio() {
     drawCollage(c, canvas.width, canvas.height, plan.cells, photos, style)
     if (active !== null && plan.cells[active]) {
       const r = cellRect(plan.cells[active], canvas.width, canvas.height, style)
-      c.strokeStyle = '#c9a227'
+      c.strokeStyle = '#ff7d98'
       c.lineWidth = 3 * dpr
       c.strokeRect(r.x + 1.5 * dpr, r.y + 1.5 * dpr, r.w - 3 * dpr, r.h - 3 * dpr)
     }

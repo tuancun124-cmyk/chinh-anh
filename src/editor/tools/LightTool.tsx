@@ -1,25 +1,45 @@
-import { Slider, formatSigned } from '../../app/ui/Slider'
 import { useEditor } from '../edit-stack/store'
-import { NEUTRAL_TEMPERATURE } from '../edit-stack/defaults'
+import { COLOUR, ControlSlider, TONE } from './controls'
 import { autoAdjust } from './auto'
 import { IconDropper } from '../../app/ui/icons'
 
-export function LightTool() {
+/** Cân sáng tự động, dùng chung cho cả hai giao diện. */
+export function useAutoTone() {
   const edits = useEditor((s) => s.edits)
   const update = useEditor((s) => s.update)
   const histogram = useEditor((s) => s.histogram)
   const toast = useEditor((s) => s.toast)
-  const wbPicking = useEditor((s) => s.wbPicking)
-  const setWbPicking = useEditor((s) => s.setWbPicking)
-  const photo = useEditor((s) => s.photo)
-
-  const onAuto = () => {
+  return () => {
     if (!histogram) {
       toast('Waiting for the histogram — try again in a moment', 'error')
       return
     }
     update(autoAdjust(edits, histogram), 'auto')
   }
+}
+
+/** Click something that should be grey and the two sliders are set together. */
+export function PickWhite() {
+  const wbPicking = useEditor((s) => s.wbPicking)
+  const setWbPicking = useEditor((s) => s.setWbPicking)
+  const photo = useEditor((s) => s.photo)
+  return (
+    <button
+      className="link-button link-button--icon"
+      data-on={wbPicking || undefined}
+      aria-pressed={wbPicking}
+      disabled={!photo}
+      onClick={() => setWbPicking(!wbPicking)}
+      title="Click a spot in the photo that should be neutral — a grey card, a white wall — to set the white balance from it (Esc to stop)"
+    >
+      <IconDropper size={14} />
+      {wbPicking ? 'Click a neutral…' : 'Pick white'}
+    </button>
+  )
+}
+
+export function LightTool() {
+  const onAuto = useAutoTone()
 
   return (
     <div className="tool">
@@ -31,110 +51,15 @@ export function LightTool() {
               Auto
             </button>
           </header>
-          <Slider
-            label="Exposure"
-            value={edits.exposure}
-            min={-5}
-            max={5}
-            step={0.01}
-            resetTo={0}
-            format={(v) => formatSigned(v, 0.01)}
-            onChange={(v) => update({ exposure: v }, 'exposure')}
-          />
-          <Slider
-            label="Contrast"
-            value={edits.contrast}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ contrast: v }, 'contrast')}
-          />
-          <Slider
-            label="Highlights"
-            value={edits.highlights}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ highlights: v }, 'highlights')}
-          />
-          <Slider
-            label="Shadows"
-            value={edits.shadows}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ shadows: v }, 'shadows')}
-          />
-          <Slider
-            label="Dynamic range"
-            value={edits.dynamicRange}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ dynamicRange: v }, 'dynamic-range')}
-          />
-          <Slider
-            label="Whites"
-            value={edits.whites}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ whites: v }, 'whites')}
-          />
-          <Slider
-            label="Blacks"
-            value={edits.blacks}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ blacks: v }, 'blacks')}
-          />
+          {TONE.map((c) => <ControlSlider key={c.field} control={c} />)}
         </section>
 
         <section className="tool__group">
           <header className="tool__group-head">
             <span>Colour</span>
-            {/* Click something that should be grey and the two sliders are set together. */}
-            <button
-              className="link-button link-button--icon"
-              data-on={wbPicking || undefined}
-              aria-pressed={wbPicking}
-              disabled={!photo}
-              onClick={() => setWbPicking(!wbPicking)}
-              title="Click a spot in the photo that should be neutral — a grey card, a white wall — to set the white balance from it (Esc to stop)"
-            >
-              <IconDropper size={14} />
-              {wbPicking ? 'Click a neutral…' : 'Pick white'}
-            </button>
+            <PickWhite />
           </header>
-          <Slider
-            label="Warmth"
-            value={edits.temperature}
-            min={2000}
-            max={12000}
-            step={10}
-            resetTo={NEUTRAL_TEMPERATURE}
-            trackGradient="linear-gradient(90deg,#3f5a86,#8a7a5e)"
-            format={(v) => `${Math.round(v)}K`}
-            onChange={(v) => update({ temperature: v }, 'temperature')}
-          />
-          <Slider
-            label="Tint"
-            value={edits.tint}
-            min={-100}
-            max={100}
-            resetTo={0}
-            trackGradient="linear-gradient(90deg,#4b7a4e,#8a5580)"
-            onChange={(v) => update({ tint: v }, 'tint')}
-          />
-          <Slider
-            label="Vibrance"
-            value={edits.vibrance}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ vibrance: v }, 'vibrance')}
-          />
-          <Slider
-            label="Saturation"
-            value={edits.saturation}
-            min={-100}
-            max={100}
-            onChange={(v) => update({ saturation: v }, 'saturation')}
-          />
+          {COLOUR.map((c) => <ControlSlider key={c.field} control={c} />)}
           <p className="tool__hint">
             <strong>Dynamic range</strong> opens shadows and holds highlights by reading the
             area around each pixel rather than the pixel alone, so a face in shadow can lift

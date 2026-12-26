@@ -16,7 +16,7 @@ import {
 } from '../presets/types'
 import { useLookPreviews } from './useLookPreviews'
 
-type CanvasMap = React.MutableRefObject<Map<string, HTMLCanvasElement | null>>
+export type CanvasMap = React.MutableRefObject<Map<string, HTMLCanvasElement | null>>
 
 export function LooksTool() {
   const edits = useEditor((s) => s.edits)
@@ -263,7 +263,7 @@ export function LooksTool() {
   )
 }
 
-function Swatch({ look, canvases }: { look: LookConfig; canvases: CanvasMap }) {
+export function Swatch({ look, canvases }: { look: LookConfig; canvases: CanvasMap }) {
   return (
     <span className="look__swatch">
       <canvas

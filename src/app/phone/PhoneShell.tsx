@@ -33,6 +33,7 @@ import { useEditor } from '../../editor/edit-stack/store'
  */
 export function PhoneShell() {
   const photo = useEditor((s) => s.photo)
+  const tool = useEditor((s) => s.activeTool)
 
   return (
     <div className="phone">
@@ -44,10 +45,7 @@ export function PhoneShell() {
       </main>
 
       {photo && (
-        <>
-          <PhoneSheet />
-          <PhoneTabs />
-        </>
+        tool ? <PhoneSheet /> : <PhoneTabs />
       )}
 
       <ExportDialog />

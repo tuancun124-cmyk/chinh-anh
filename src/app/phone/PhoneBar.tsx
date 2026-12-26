@@ -1,26 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { useEditor } from '../../editor/edit-stack/store'
 import { pickFiles } from '../../io/file-system'
-import { IconCross, IconDownload, IconMore, IconRedo, IconUndo } from '../ui/icons'
+import { Glyph } from '../ui/glyphs'
+import { IconDownload, IconMore } from '../ui/icons'
 import { useStudio } from '../studio-state'
 import { PhoneLibrary } from './PhoneLibrary'
 
 /**
- * The one bar at the top.
- *
- * The desktop has two rows of chrome and a right rail to spend on this; a
- * phone has about 52 points. So the bar carries only what is used mid-edit —
- * leaving the photo, undo, redo and export — and everything that is used once a
- * session goes behind the overflow. Undo and redo earn their place because an
- * editor without a visible undo is a scary place to touch anything, and there
- * is no ⌘Z here.
+ * Thanh trên cùng: quay lại, tên ảnh (chạm để đổi ảnh), các việc ít dùng và Lưu.
+ * Hoàn tác và làm lại nằm ở StageBar, ngay trên khay công cụ.
  */
 export function PhoneBar() {
   const photo = useEditor((s) => s.photo)
-  const undo = useEditor((s) => s.undo)
-  const redo = useEditor((s) => s.redo)
-  const canUndo = useEditor((s) => s.canUndo())
-  const canRedo = useEditor((s) => s.canRedo())
   const dirty = useEditor((s) => s.dirty())
   const closePhoto = useEditor((s) => s.closePhoto)
   const setExportOpen = useEditor((s) => s.setExportOpen)
@@ -69,7 +60,7 @@ export function PhoneBar() {
     <header className="phone-bar">
       {photo && (
         <button className="icon-button icon-button--quiet" onClick={closePhoto} aria-label="Close this photo">
-          <IconCross />
+          <Glyph name="back" size={22} />
         </button>
       )}
 
@@ -85,17 +76,6 @@ export function PhoneBar() {
         <span className="phone-bar__name-text">{meta?.name ?? 'Chỉnh ảnh'}</span>
         {frames.length > 1 && <span className="mono phone-bar__count">{frames.length}</span>}
       </button>
-
-      {photo && (
-        <>
-          <button className="icon-button icon-button--quiet" onClick={undo} disabled={!canUndo} aria-label="Undo">
-            <IconUndo />
-          </button>
-          <button className="icon-button icon-button--quiet" onClick={redo} disabled={!canRedo} aria-label="Redo">
-            <IconRedo />
-          </button>
-        </>
-      )}
 
       <div className="phone-bar__menu" ref={menuRef}>
         <button
@@ -150,13 +130,8 @@ export function PhoneBar() {
       </div>
 
       {photo && (
-        <button
-          className="icon-button phone-bar__export"
-          onClick={() => setExportOpen(true)}
-          aria-label="Export this photo"
-          title="Export"
-        >
-          <IconDownload />
+        <button className="button button--accent phone-bar__export" onClick={() => setExportOpen(true)} aria-label="Export this photo">
+          <IconDownload />Lưu
         </button>
       )}
       {libraryOpen && <PhoneLibrary onClose={() => setLibraryOpen(false)} />}

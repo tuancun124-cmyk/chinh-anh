@@ -25,6 +25,7 @@ import { useLayout } from './useLayout'
 import { Splitter } from './Splitter'
 import { useIsPhone } from './phone/useLayoutMode'
 import { PhoneShell } from './phone/PhoneShell'
+import { usePendingTool } from './Home'
 import { useEditor } from '../editor/edit-stack/store'
 import { LOOKS } from '../editor/presets/looks'
 import { warmLuts } from '../editor/presets/lutCache'
@@ -39,6 +40,7 @@ export function App() {
   const dragging = useDropTarget()
   const layout = useLayout()
   useKeyboard()
+  usePendingTool()
 
   // Build the LUTs up front; the first click on a look should not wait for one.
   // Imported presets come out of IndexedDB first, so their swatches fill in at
