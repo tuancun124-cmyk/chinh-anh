@@ -26,7 +26,7 @@ import { Splitter } from './Splitter'
 import { useIsPhone } from './phone/useLayoutMode'
 import { PhoneShell } from './phone/PhoneShell'
 import { usePendingTool } from './Home'
-import { useEditor } from '../editor/edit-stack/store'
+import { saveBeforeLeaving, useEditor } from '../editor/edit-stack/store'
 import { LOOKS } from '../editor/presets/looks'
 import { warmLuts } from '../editor/presets/lutCache'
 import { storageBlocked, storageStale } from '../storage/indexeddb'
@@ -70,6 +70,16 @@ export function App() {
           .toast('35mm was updated in another tab. Reload this one to keep saving edits.', 'warn')
       }
     })
+  }, [])
+
+  useEffect(() => {
+    const onHide = () => { if (document.hidden) saveBeforeLeaving() }
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', saveBeforeLeaving)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', saveBeforeLeaving)
+    }
   }, [])
 
   // Nothing leaves the machine, but unsaved work is still worth a prompt.

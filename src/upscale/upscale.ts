@@ -1,3 +1,4 @@
+import { rememberSpeed } from '../model-speed'
 import type { UpscaleBackend } from './tiles'
 
 /**
@@ -113,6 +114,11 @@ async function runUpscale(
   const active = getWorker()
   const id = crypto.randomUUID()
 
+  const megapixels = (bitmap.width * bitmap.height) / 1e6
+  // Lần đầu còn tính cả tải và dựng model, nên không lấy làm số đo.
+  const measured = warm
+  const began = performance.now()
+
   return new Promise<UpscaleResult>((resolve, reject) => {
     let timer: ReturnType<typeof setTimeout> | undefined
     const fail = (message: string) => {
@@ -138,6 +144,7 @@ async function runUpscale(
       active.removeEventListener('message', onMessage)
       if (event.data.ok) {
         warm = true
+        if (measured) rememberSpeed(`upscale-${event.data.backend as UpscaleBackend}`, (performance.now() - began) / 1000, megapixels)
         resolve({ bitmap: event.data.bitmap as ImageBitmap, backend: event.data.backend })
       } else {
         reject(new Error(event.data.error ?? 'could not upscale the photo'))

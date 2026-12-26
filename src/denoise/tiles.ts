@@ -43,15 +43,6 @@ export function ramp(length: number, first: boolean, last: boolean, overlap = OV
 export const MODEL_MB = 59
 export const RUNTIME_MB = 27
 
-/**
- * Roughly how long the model takes over a picture, for saying so before it
- * is run. Measured on an Apple M-series laptop: 14 s for 16 MP, which is a
- * little under a second per megapixel and scales with the count of tiles.
- */
-export function estimateSeconds(width: number, height: number): number {
-  return Math.max(1, (width * height) / 1e6 * 0.9)
-}
-
 /** "about 14 s", "about 1 min", "about 2 min": no more exact than the estimate is. */
 export function describeSeconds(seconds: number): string {
   if (seconds < 50) return `about ${Math.max(1, Math.round(seconds))} s`
@@ -100,12 +91,15 @@ export function describeStage(stage: keyof typeof STAGE_LABELS, fraction: number
  * What switching the denoise on will cost, said before it is switched on:
  * how long the model takes over this picture, and what has to be downloaded
  * first. `download` is megabytes still to fetch, or null while that is not
- * yet known — in which case nothing is claimed about it.
+ * yet known — in which case nothing is claimed about it. `seconds` was measured
+ * on this machine; null before the first run, when no wait is promised.
  */
-export function costLine(width: number, height: number, download: number | null, done: boolean): string {
+export function costLine(width: number, height: number, download: number | null, done: boolean, seconds: number | null): string {
   if (done) return 'Already made for this photo, so switching it back on is instant.'
   const megapixels = (width * height) / 1e6
   const size = megapixels >= 10 ? Math.round(megapixels) : Math.round(megapixels * 10) / 10
-  const wait = `Takes ${describeSeconds(estimateSeconds(width, height))} for this ${size} MP photo, on your GPU.`
+  const wait = seconds === null
+    ? `This photo is ${size} MP. A large one can take several minutes on a phone; the time left shows once it is running.`
+    : `Takes ${describeSeconds(seconds)} for this ${size} MP photo, on your GPU.`
   return download ? `${wait} Downloads ${download} MB the first time.` : wait
 }

@@ -88,6 +88,14 @@
   border-radius: var(--radius);
   cursor: pointer;
 }
+.phone .recents { gap: 12px; }
+.phone .recents__grid { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 104px; overflow-x: auto; margin-inline: -20px; padding: 0 20px 4px; scrollbar-width: none; touch-action: pan-x; }
+.recents__item { position: relative; min-width: 0; }
+.phone .recent { width: 100%; }
+.phone .recent__thumb { aspect-ratio: 1; }
+.recent__remove { position: absolute; top: 0; right: 0; width: 44px; height: 44px; display: grid; place-items: start end; padding: 6px; color: #fff; background: none; border: 0; cursor: pointer; }
+.recent__remove svg { padding: 5px; box-sizing: content-box; background: rgb(0 0 0 / 0.72); border-radius: 50%; }
+.phone .empty { gap: 28px; }
 .phone-bar__name:disabled { cursor: default; }
 .phone-bar__name:not(:disabled):active { background: var(--surface); }
 

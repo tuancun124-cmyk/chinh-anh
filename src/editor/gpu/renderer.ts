@@ -1247,6 +1247,11 @@ export class Renderer {
     return pixels
   }
 
+  /** Máy đã thu hồi đồ họa của bộ vẽ này; chỉ còn cách tạo bộ khác. */
+  get lost(): boolean {
+    return this.gl.isContextLost()
+  }
+
   /**
    * Release this renderer's GPU objects.
    *

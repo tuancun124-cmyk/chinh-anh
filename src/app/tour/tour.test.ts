@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TOUR_VERSION, markTourSeen, tourSeen } from './preference'
-import { RAW_FORMATS, SCENES, TOOLKIT, TOUR_STEPS, clampStep } from './steps'
+import { PHONE_STEPS, RAW_FORMATS, SCENES, TOOLKIT, TOUR_STEPS, clampStep } from './steps'
 
 const stored = new Map<string, string>()
 const fakeStorage = {
@@ -157,5 +157,14 @@ describe('the store', () => {
     expect(store.getState()).toMatchObject({ tourOpen: true, aboutOpen: false })
     store.getState().setTourOpen(false)
     expect(store.getState().tourOpen).toBe(false)
+  })
+})
+
+describe('hướng dẫn trên điện thoại', () => {
+  it('chỉ dùng ảnh có thật và không nhắc phím tắt', () => {
+    for (const step of PHONE_STEPS) {
+      expect(step.keys).toBeUndefined()
+      for (const name of step.images) expect(existsSync(resolve('public/tour', name)), name).toBe(true)
+    }
   })
 })

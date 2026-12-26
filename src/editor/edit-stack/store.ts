@@ -53,6 +53,7 @@ import { cleanBeauty, hasBeauty, NO_BEAUTY } from '../../beauty/amounts'
 import { DEFAULT_STRENGTH, onRetouchBusy, planStroke, prepareFillModel } from '../../retouch/retouch'
 import { loadFillReady, loadSmartFill, saveSmartFill } from '../../retouch/preference'
 import { DEFAULT_BRUSH_SIZE } from '../../retouch/brush'
+import { clearPhotos, forgetPhoto, keepPhoto } from '../../storage/photos'
 import { MAX_PREVIEW_EDGE, decodeFile, makeThumbnail, previewBitmap } from '../../io/decode'
 import { developFor, developFullSource } from '../../io/develop'
 import { prepareUpscale, upscaleSignature, type UpscaledView } from '../../upscale/inline'
@@ -382,6 +383,8 @@ interface EditorState {
   saveWork: (kind: 'project' | 'json' | 'quick') => Promise<void>
   refreshRecents: () => Promise<void>
   clearRecents: () => Promise<void>
+  /** Bỏ một ảnh khỏi danh sách đang làm dở, cùng bản sao và chỉnh sửa của nó. */
+  removeRecent: (key: string) => Promise<void>
 
   loadPresets: () => Promise<void>
   loadFramePresets: () => Promise<void>
@@ -761,7 +764,7 @@ export const useEditor = create<EditorState>((set, get) => ({
       // place. Reading them afterwards would develop every raw on the defaults
       // and then quietly disagree with the panel.
       const key = db.fileKey(opened.file)
-      const saved = await db.loadEdits(key)
+      const saved = await db.loadEditsFor(opened.file)
       const edits = saved?.edits ? migrate(saved.edits) : defaultEdits()
 
       const developed = await developFor(opened.file, edits.raw, (stage) => {
@@ -1196,8 +1199,13 @@ export const useEditor = create<EditorState>((set, get) => ({
     set({ recents: await db.recentEdits(8) })
   },
 
+  async removeRecent(key) {
+    for (const k of new Set([key, ...(await db.keysOfPhoto(key))])) await Promise.all([db.deleteEdits(k), forgetPhoto(k)])
+    await get().refreshRecents()
+  },
+
   async clearRecents() {
-    await db.clearRecents()
+    await Promise.all([db.clearRecents(), clearPhotos()])
     set({ recents: [] })
     get().toast('Recent edits cleared')
   },
@@ -2801,6 +2809,8 @@ function saveNow(get: Getter, set: Setter) {
     editCount,
     updatedAt: Date.now(),
   })
+  // Có lối mở lại file thì không cần chép; iPhone và Safari không có.
+  if (editCount > 0 && !photo.handle) void keepWork(photo.key, photo.file, get)
   // Debounced with the save rather than run on every slider tick: the marker
   // is a state, not an animation, and re-rendering the strip per frame of a
   // drag would cost more than it tells anyone.
@@ -2810,6 +2820,20 @@ function saveNow(get: Getter, set: Setter) {
     ),
   })
   void get().refreshRecents()
+}
+
+let keepFailed = false
+async function keepWork(key: string, file: File, get: Getter) {
+  void ensureDurableStorage()
+  if (await keepPhoto(key, file)) return void get().refreshRecents()
+  if (keepFailed) return
+  keepFailed = true
+  get().toast('Máy không còn chỗ để giữ ảnh đang làm. Hãy lưu ảnh trước khi đóng app', 'error')
+}
+
+/** Rời app thì ghi ngay: iPhone có thể đóng trang ẩn mà không báo. */
+export function saveBeforeLeaving() {
+  flushAutosave(useEditor.getState, useEditor.setState)
 }
 
 /** Fill in fields added after a sidecar or IndexedDB record was written. */

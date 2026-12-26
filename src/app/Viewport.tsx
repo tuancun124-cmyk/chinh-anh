@@ -53,7 +53,71 @@ const GESTURE_IDLE_MS = 350
 /** Moving the cursor further than this starts a new gesture. */
 const GESTURE_SLOP_PX = 24
 
+/** Chờ một nhịp rồi mới dựng lại: iPhone vừa thu bộ nhớ thì xin ngay thường hỏng tiếp. */
+const REBUILD_AFTER_MS = [250, 1000, 3000]
+/** Chạy yên chừng này thì coi như đã ổn, lần hỏng sau được đếm lại từ đầu. */
+const STEADY_MS = 30_000
+
+/**
+ * Khung ảnh, tự dựng lại khi máy thu hồi đồ họa.
+ *
+ * Mọi chỉnh sửa nằm ngoài khung này nên thay canvas mới là vẽ lại được y như
+ * cũ. Hỏng liên tiếp ba lần mới báo và để người dùng tự bấm thử lại.
+ */
 export function Viewport() {
+  const [build, setBuild] = useState(0)
+  const [state, setState] = useState<'ok' | 'waiting' | 'failed'>('ok')
+  const lost = useRef({ count: 0, at: 0 })
+
+  const onLost = useCallback(() => {
+    const now = Date.now()
+    if (now - lost.current.at > STEADY_MS) lost.current.count = 0
+    lost.current = { count: lost.current.count + 1, at: now }
+    setState(lost.current.count > REBUILD_AFTER_MS.length ? 'failed' : 'waiting')
+  }, [])
+
+  const rebuild = useCallback(() => {
+    setBuild((n) => n + 1)
+    setState('ok')
+  }, [])
+
+  useEffect(() => {
+    if (state !== 'waiting') return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    // Đang ẩn thì đợi người dùng quay lại; dựng lúc ẩn chỉ bị thu hồi tiếp.
+    const arm = () => {
+      clearTimeout(timer)
+      if (!document.hidden) timer = setTimeout(rebuild, REBUILD_AFTER_MS[lost.current.count - 1])
+    }
+    arm()
+    document.addEventListener('visibilitychange', arm)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', arm)
+    }
+  }, [state, rebuild])
+
+  if (state === 'ok') return <Stage key={build} onLost={onLost} />
+  return (
+    <div className="viewport">
+      <div className="viewport__stage">
+        <div className="viewport__error" role="status">
+          {state === 'waiting' ? (
+            <p>Đang vẽ lại ảnh…</p>
+          ) : (
+            <>
+              <h2>Máy đang thiếu bộ nhớ đồ họa</h2>
+              <p>Phần đã chỉnh vẫn còn. Đóng bớt app khác rồi bấm vẽ lại.</p>
+              <button className="button button--accent" onClick={() => { lost.current.count = 0; rebuild() }}>Vẽ lại ảnh</button>
+            </>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function Stage({ onLost: reportLost }: { onLost: () => void }) {
   const photo = useEditor((s) => s.photo)
   // The stack with every shut eye taken out — what is drawn, not what is set.
   const edits = useRenderEdits()
@@ -191,7 +255,9 @@ export function Viewport() {
     try {
       rendererRef.current = new Renderer(canvas)
     } catch (err) {
-      setGlError(err instanceof Error ? err.message : 'WebGL2 is unavailable')
+      // Máy có WebGL2 mà dựng không được là đang thiếu bộ nhớ: thử lại được.
+      if (detectCapabilities().webgl2) reportLost()
+      else setGlError(err instanceof Error ? err.message : 'WebGL2 is unavailable')
       return
     }
 
@@ -202,7 +268,7 @@ export function Viewport() {
     // canvas with no explanation.
     const onLost = (event: Event) => {
       event.preventDefault()
-      setGlError('The graphics context was lost. Reload the tab to keep editing.')
+      reportLost()
     }
     canvas.addEventListener('webglcontextlost', onLost)
 
@@ -235,7 +301,7 @@ export function Viewport() {
        */
       queueMicrotask(() => renderer?.dispose({ loseContext: !canvas.isConnected }))
     }
-  }, [setHistogram])
+  }, [setHistogram, reportLost])
 
   /* ── source image ── */
 
@@ -258,9 +324,10 @@ export function Viewport() {
       }
       setImageAt((n) => n + 1)
     } catch (err) {
-      setGlError(err instanceof Error ? err.message : 'Could not upload the photo to the GPU')
+      if (renderer.lost) reportLost()
+      else setGlError(err instanceof Error ? err.message : 'Could not upload the photo to the GPU')
     }
-  }, [photo, showUpscaled, upscaled, viewMeta, basePreview])
+  }, [photo, showUpscaled, upscaled, viewMeta, basePreview, reportLost])
 
   /* ── look LUT ── */
 

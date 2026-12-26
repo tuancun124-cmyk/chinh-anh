@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Cancellations, OVERLAP, TILE, costLine, describeSeconds, describeStage, estimateSeconds, padTo16, ramp, tileStarts } from './tiles'
+import { Cancellations, OVERLAP, TILE, costLine, describeSeconds, describeStage, padTo16, ramp, tileStarts } from './tiles'
 
 describe('denoise tiles', () => {
   it('covers the picture end to end with at least the overlap between neighbours', () => {
@@ -32,12 +32,6 @@ describe('denoise tiles', () => {
 })
 
 describe('saying what a denoise costs', () => {
-  it('estimates a little under a second per megapixel, and never less than one', () => {
-    expect(estimateSeconds(4592, 3448)).toBeCloseTo(14.2, 0)
-    expect(estimateSeconds(200, 200)).toBe(1)
-    expect(estimateSeconds(9504, 6336)).toBeGreaterThan(50)
-  })
-
   it('rounds a wait to what the estimate is good for', () => {
     expect(describeSeconds(0.2)).toBe('about 1 s')
     expect(describeSeconds(14.2)).toBe('about 14 s')
@@ -46,19 +40,25 @@ describe('saying what a denoise costs', () => {
   })
 
   it('says how long, and what is downloaded only when something is', () => {
-    expect(costLine(4592, 3448, 86, false)).toBe(
+    expect(costLine(4592, 3448, 86, false, 14.2)).toBe(
       'Takes about 14 s for this 16 MP photo, on your GPU. Downloads 86 MB the first time.',
     )
-    expect(costLine(4592, 3448, 0, false)).toBe('Takes about 14 s for this 16 MP photo, on your GPU.')
+    expect(costLine(4592, 3448, 0, false, 14.2)).toBe('Takes about 14 s for this 16 MP photo, on your GPU.')
     // Not yet known is not the same as nothing: no claim either way.
-    expect(costLine(4592, 3448, null, false)).not.toMatch(/Downloads/)
-    expect(costLine(2000, 1500, 0, false)).toMatch(/this 3 MP photo/)
-    expect(costLine(1600, 1100, 0, false)).toMatch(/this 1\.8 MP photo/)
+    expect(costLine(4592, 3448, null, false, 14.2)).not.toMatch(/Downloads/)
+    expect(costLine(2000, 1500, 0, false, 14.2)).toMatch(/this 3 MP photo/)
+    expect(costLine(1600, 1100, 0, false, 14.2)).toMatch(/this 1\.8 MP photo/)
+  })
+
+  it('claims no time on a machine that has never run it', () => {
+    const line = costLine(4032, 3024, 0, false, null)
+    expect(line).toContain('12 MP')
+    expect(line).not.toMatch(/Takes|about/)
   })
 
   it('promises no wait once the model has run on the photo', () => {
-    expect(costLine(4592, 3448, 59, true)).toMatch(/instant/)
-    expect(costLine(4592, 3448, 59, true)).not.toMatch(/Downloads|Takes/)
+    expect(costLine(4592, 3448, 59, true, 14.2)).toMatch(/instant/)
+    expect(costLine(4592, 3448, 59, true, 14.2)).not.toMatch(/Downloads|Takes/)
   })
 
   it('names each stage of the wait, with a figure only where one is known', () => {

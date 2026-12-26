@@ -74,6 +74,7 @@ export class VideoEngine {
   private layer: { key: string; canvas: HTMLCanvasElement } | null = null
   private run = 0
   private dead = false
+  private repairing = false
 
   constructor(canvas: HTMLCanvasElement, project: VideoProject) {
     this.canvas = canvas
@@ -324,6 +325,23 @@ export class VideoEngine {
     const p = this.project
     const c = this.ctx
     const { width: W, height: H } = this.canvas
+    if (this.painter.lost) {
+      // Máy vừa thu hồi đồ họa: tạo bộ vẽ mới rồi nạp lại màu. Khung này bỏ qua.
+      if (this.repairing) return
+      this.repairing = true
+      setTimeout(() => {
+        this.repairing = false
+        if (this.dead) return
+        try {
+          this.painter = new FramePainter()
+          this.colourKey = ''
+          void this.colour().then(() => { if (!this.playing && !this.dead) return this.show(this.time) }).catch(() => {})
+        } catch {
+          this.onError('máy đang thiếu bộ nhớ đồ họa. Hãy đóng bớt app khác rồi mở lại video')
+        }
+      }, 400)
+      return
+    }
     const frame = this.painter.draw(v, clip.turn, clip.flip, Math.max(W, H) * 1.5, p.smooth, p.sharp)
     const cover = Math.max(W / frame.width, H / frame.height)
     const inside = Math.min(W / frame.width, H / frame.height)

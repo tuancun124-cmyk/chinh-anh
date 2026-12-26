@@ -11,7 +11,7 @@ import type { CustomPreset } from '../editor/presets/types'
  */
 
 const DB_NAME = '35mm'
-const DB_VERSION = 6
+const DB_VERSION = 7
 const STORE_EDITS = 'edits'
 const STORE_THUMBS = 'thumbs'
 const STORE_HANDLES = 'handles'
@@ -139,6 +139,7 @@ function openDb(): Promise<IDBDatabase | null> {
         const store = db.createObjectStore(STORE_EDITS, { keyPath: 'key' })
         store.createIndex('updatedAt', 'updatedAt')
       }
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'key' })
       if (!db.objectStoreNames.contains(STORE_THUMBS)) db.createObjectStore(STORE_THUMBS)
       if (!db.objectStoreNames.contains(STORE_HANDLES)) db.createObjectStore(STORE_HANDLES)
       if (!db.objectStoreNames.contains(STORE_PRESETS)) {
@@ -197,7 +198,7 @@ function openDb(): Promise<IDBDatabase | null> {
   return dbPromise
 }
 
-function tx<T>(
+export function tx<T>(
   store: string,
   mode: IDBTransactionMode,
   fn: (s: IDBObjectStore) => IDBRequest<T>,
@@ -222,6 +223,10 @@ function tx<T>(
   )
 }
 
+export async function clearStore(store: string): Promise<void> {
+  await tx(store, 'readwrite', (s) => s.clear())
+}
+
 /**
  * Identity key for a photo. Name plus size plus mtime is stable across reopens
  * and cheap — hashing megabytes of pixels on every open is not.
@@ -238,6 +243,30 @@ export async function loadEdits(key: string): Promise<StoredEdit | null> {
   return (await tx<StoredEdit>(STORE_EDITS, 'readonly', (s) => s.get(key))) ?? null
 }
 
+/** Tên và cỡ, không kể ngày giờ: phần nhận ra cùng một ảnh. */
+export const photoIdentity = (key: string) => key.slice(0, key.lastIndexOf(':') + 1)
+
+/** Mọi bản ghi của cùng một ảnh. */
+export function samePhoto(key: string): IDBKeyRange {
+  const start = photoIdentity(key)
+  return IDBKeyRange.bound(start, `${start}\uffff`)
+}
+
+export async function keysOfPhoto(key: string): Promise<string[]> {
+  return ((await tx<IDBValidKey[]>(STORE_EDITS, 'readonly', (s) => s.getAllKeys(samePhoto(key)))) ?? []) as string[]
+}
+
+/**
+ * Chỉnh sửa của một ảnh vừa chọn. iPhone có thể đưa cùng một ảnh với ngày giờ
+ * khác mỗi lần chọn; cùng tên và trùng từng byte về cỡ thì coi là ảnh đó.
+ */
+export async function loadEditsFor(file: { name: string; size: number; lastModified: number }): Promise<StoredEdit | null> {
+  const exact = await loadEdits(fileKey(file))
+  if (exact) return exact
+  const all = await tx<StoredEdit[]>(STORE_EDITS, 'readonly', (s) => s.getAll(samePhoto(fileKey(file))))
+  return all?.length ? all.reduce((a, b) => (b.updatedAt > a.updatedAt ? b : a)) : null
+}
+
 export async function deleteEdits(key: string): Promise<void> {
   await tx(STORE_EDITS, 'readwrite', (s) => s.delete(key))
   await tx(STORE_THUMBS, 'readwrite', (s) => s.delete(key))
@@ -247,7 +276,15 @@ export async function deleteEdits(key: string): Promise<void> {
 export async function recentEdits(limit = 8): Promise<StoredEdit[]> {
   const all = await tx<StoredEdit[]>(STORE_EDITS, 'readonly', (s) => s.getAll())
   if (!all) return []
-  return all.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, limit)
+  // Cùng ảnh chọn lại với ngày giờ khác thì chỉ hiện bản mới nhất.
+  const seen = new Set<string>()
+  return all
+    .sort((a, b) => b.updatedAt - a.updatedAt)
+    .filter((r) => {
+      const photo = photoIdentity(r.key)
+      return !seen.has(photo) && Boolean(seen.add(photo))
+    })
+    .slice(0, limit)
 }
 
 export async function clearRecents(): Promise<void> {

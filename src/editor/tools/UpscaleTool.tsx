@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react'
 import { useEditor } from '../edit-stack/store'
 import type { UpscaleFactor } from '../edit-stack/types'
 import { outputSize } from '../gpu/transform'
-import { MAX_OUTPUT_PIXELS, MAX_WASM_INPUT_PIXELS, estimateSeconds, factorsFor } from '../../upscale/tiles'
+import { MAX_OUTPUT_PIXELS, MAX_WASM_INPUT_PIXELS, factorsFor } from '../../upscale/tiles'
+import { expectedSeconds } from '../../model-speed'
 import { isUpscaleModelCached, probeUpscaleBackend, upscaleBackend } from '../../upscale/upscale'
 
 const FACTORS: UpscaleFactor[] = [1, 2, 4]
@@ -39,6 +40,7 @@ export function UpscaleTool() {
   const out = meta ? outputSize(meta.width, meta.height, edits.crop) : null
   const allowed = out ? factorsFor(out.width, out.height, backend) : [1 as UpscaleFactor]
   const factor = edits.upscale
+  const seconds = out && backend ? expectedSeconds(`upscale-${backend}`, (out.width * out.height) / 1e6) : null
 
   const reason = (f: UpscaleFactor): string | undefined => {
     if (!out || f === 1 || allowed.includes(f)) return undefined
@@ -89,8 +91,11 @@ export function UpscaleTool() {
         )}
         {backend && out && factor > 1 && (
           <p className="tool__hint">
-            {backend === 'webgpu' ? 'On your GPU, about' : 'On the CPU — no WebGPU in this browser — about'}{' '}
-            {Math.round(estimateSeconds(out.width, out.height, backend))} s each time it runs.
+            {seconds === null
+              ? backend === 'webgpu'
+                ? 'Máy này chưa phóng nét lần nào nên chưa biết mất bao lâu.'
+                : 'Trình duyệt chưa hỗ trợ tăng tốc nên sẽ chậm, có thể vài phút.'
+              : `Mất khoảng ${Math.round(seconds)} giây mỗi lần chạy trên máy này.`}
             {cached === false && ' Downloads 32 MB the first time.'}
           </p>
         )}

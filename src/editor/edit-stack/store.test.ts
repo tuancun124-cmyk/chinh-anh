@@ -21,6 +21,7 @@ vi.mock('../../storage/indexeddb', async (orig) => {
     ...real,
     saveEdits: vi.fn(async (r: { key: string }) => void shared.records.set(r.key, r)),
     loadEdits: vi.fn(async (k: string) => shared.records.get(k) ?? null),
+    loadEditsFor: vi.fn(async (f: { name: string; size: number; lastModified: number }) => shared.records.get(`${f.name}:${f.size}:${f.lastModified}`) ?? null),
     saveHandle: vi.fn(async () => {}),
     saveThumb: vi.fn(async () => {}),
     recentEdits: vi.fn(async () => []),

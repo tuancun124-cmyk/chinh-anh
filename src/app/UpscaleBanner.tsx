@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useEditor } from '../editor/edit-stack/store'
 import { outputSize } from '../editor/gpu/transform'
+import { expectedSeconds } from '../model-speed'
 import { estimateSeconds, factorsFor, offerFor } from '../upscale/tiles'
 import { isUpscaleModelCached, probeUpscaleBackend, upscaleBackend } from '../upscale/upscale'
 
@@ -59,7 +60,7 @@ export function UpscaleBanner() {
     setDeclinedAt(Date.now())
   }
 
-  const seconds = Math.round(estimateSeconds(width, height, backend))
+  const seconds = Math.round(expectedSeconds(`upscale-${backend}`, (width * height) / 1e6) ?? estimateSeconds(width, height, backend))
   const notes: string[] = []
   if (cached === false) notes.push(`downloads ${backend === 'webgpu' ? '33' : '19'} MB once`)
   if (backend === 'wasm') notes.push(`no WebGPU here, so about ${seconds} s`)

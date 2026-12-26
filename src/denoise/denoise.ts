@@ -1,3 +1,4 @@
+import { rememberSpeed } from '../model-speed'
 import type { DenoiseCancel, DenoiseReply, DenoiseRequest, DenoiseStage, DenoiseTiming } from './denoise-worker'
 
 export type { DenoiseStage }
@@ -154,6 +155,7 @@ export function denoiseBitmap(
       stop()
       if (data.ok) {
         warm = true
+        rememberSpeed('denoise', data.timing.inferMs / 1000, (data.timing.width * data.timing.height) / 1e6)
         resolve({ bitmap: data.bitmap, timing: data.timing })
       }
       else reject(new Error(data.error))

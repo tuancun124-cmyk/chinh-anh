@@ -1,10 +1,23 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Slider, formatPlain } from '../../app/ui/Slider'
 import { useEditor } from '../edit-stack/store'
 import { denoiseSupport, isDenoiseModelCached, probeDenoiseSupport, supportMessage } from '../../denoise/denoise'
 import { DEFAULT_STRENGTH } from '../../denoise/inline'
 import { MODEL_MB, RUNTIME_MB, costLine, describeStage } from '../../denoise/tiles'
 import { isUpscaleModelCached } from '../../upscale/upscale'
+import { expectedSeconds, remainingSeconds } from '../../model-speed'
+
+/** Thời gian còn lại, đo từ tốc độ thật của lượt đang chạy. */
+function useTimeLeft(run: { frameId: string; stage: string; fraction: number | null } | null): number | null {
+  const first = useRef<{ at: number; fraction: number } | null>(null)
+  if (!run || run.stage !== 'denoising' || !run.fraction) {
+    first.current = null
+    return null
+  }
+  const now = { at: performance.now(), fraction: run.fraction }
+  first.current ??= now
+  return remainingSeconds(first.current, now)
+}
 
 /**
  * AI denoise, as it sits in the Detail panel.
@@ -65,6 +78,8 @@ export function AiDenoise() {
   }, [strength])
   useEffect(() => setLast(DEFAULT_STRENGTH), [frameId])
 
+  const seconds = expectedSeconds('denoise', (width * height) / 1e6)
+  const left = useTimeLeft(run)
   const unsupported = supportMessage(support)
   const on = strength > 0
 
@@ -94,7 +109,7 @@ export function AiDenoise() {
           </button>
           <p className="tool__hint">
             A model that takes the grain out of a high-ISO photo and leaves the detail, where the
-            sliders above have to trade one for the other. {frameId && costLine(width, height, download, done)}
+            sliders above have to trade one for the other. {frameId && costLine(width, height, download, done, seconds)}
           </p>
         </>
       ) : (
@@ -120,7 +135,9 @@ export function AiDenoise() {
             </>
           ) : run ? (
             <p className="tool__hint" role="status">
-              <strong>{describeStage(run.stage, run.fraction)}</strong> The photo shows the denoise as
+              <strong>{describeStage(run.stage, run.fraction)}</strong>
+              {left !== null && <span> · còn {left < 60 ? `khoảng ${Math.max(5, Math.ceil(left / 5) * 5)} giây` : `khoảng ${Math.ceil(left / 60)} phút`}. </span>}{' '}
+              The photo shows the denoise as
               soon as it is done; the strength can be set meanwhile.
             </p>
           ) : done ? (
@@ -131,7 +148,7 @@ export function AiDenoise() {
             </p>
           ) : (
             <p className="tool__hint" role="status">
-              <strong>Waiting to run.</strong> {costLine(width, height, download, false)}
+              <strong>Waiting to run.</strong> {costLine(width, height, download, false, seconds)}
             </p>
           )}
         </>

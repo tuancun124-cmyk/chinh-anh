@@ -4,11 +4,14 @@ import { Home } from './Home'
 import { useIsPhone } from './phone/useLayoutMode'
 import { pickFiles } from '../io/file-system'
 import * as db from '../storage/indexeddb'
+import { keptPhotos, restorePhoto } from '../storage/photos'
+import { IconCross } from './ui/icons'
 
 export function EmptyState({ dragging }: { dragging: boolean }) {
   const recents = useEditor((s) => s.recents)
   const refreshRecents = useEditor((s) => s.refreshRecents)
   const clearRecents = useEditor((s) => s.clearRecents)
+  const removeRecent = useEditor((s) => s.removeRecent)
   const openFiles = useEditor((s) => s.openFiles)
   const phone = useIsPhone()
   const toast = useEditor((s) => s.toast)
@@ -16,21 +19,15 @@ export function EmptyState({ dragging }: { dragging: boolean }) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({})
 
   /*
-   * Not on a phone — and not merely hidden there, not fetched.
-   *
-   * Reopening a recent needs the handle stored beside it, and a browser
-   * without the File System Access API has none: every one of them falls
-   * through to an apology and a file picker, which is a worse offer than not
-   * making the offer. So the list is not shown, and the reads and object URLs
-   * behind it do not happen either, on the device least able to spare them.
+   * Trên điện thoại chỉ hiện ảnh mở lại được thật: trình duyệt ở đó không giữ
+   * được lối vào file, nên phải có bản sao cất trong máy.
    */
-  useEffect(() => {
-    if (phone) return
-    void refreshRecents()
-  }, [refreshRecents, phone])
+  const [kept, setKept] = useState<Set<string>>(new Set())
+  useEffect(() => { void refreshRecents() }, [refreshRecents])
+  useEffect(() => { void keptPhotos().then(setKept) }, [recents])
+  const shown = phone ? recents.filter((r) => kept.has(db.photoIdentity(r.key)) && r.editCount > 0) : recents
 
   useEffect(() => {
-    if (phone) return
     let cancelled = false
     const urls: string[] = []
 
@@ -54,10 +51,15 @@ export function EmptyState({ dragging }: { dragging: boolean }) {
       cancelled = true
       urls.forEach((u) => URL.revokeObjectURL(u))
     }
-  }, [recents, phone])
+  }, [recents])
 
   /** Reopen from a stored handle, so a recent photo costs one permission click. */
   const reopen = async (key: string, name: string) => {
+    const copy = await restorePhoto(key)
+    if (copy) {
+      await openFiles([{ file: copy }])
+      return
+    }
     const handle = await db.loadHandle(key)
     if (!handle) {
       toast(`Choose ${name} again — this browser cannot reopen it on its own`, 'error')
@@ -77,21 +79,25 @@ export function EmptyState({ dragging }: { dragging: boolean }) {
     }
   }
 
+  const remove = (key: string, name: string) => {
+    if (window.confirm(`Bỏ ${name} và phần đã chỉnh khỏi app? Ảnh gốc trong máy vẫn còn.`)) void removeRecent(key)
+  }
+
   return (
     <div className="empty" data-dragging={dragging || undefined}>
       <Home phone={phone} />
 
-      {!phone && recents.length > 0 && (
+      {shown.length > 0 && (
         <section className="recents">
           <header className="recents__header">
-            <span>Pick up where you left off</span>
-            <button className="link-button" onClick={() => void clearRecents()}>
+            <span>{phone ? 'Đang làm dở' : 'Pick up where you left off'}</span>
+            {!phone && <button className="link-button" onClick={() => void clearRecents()}>
               Clear
-            </button>
+            </button>}
           </header>
           <ul className="recents__grid">
-            {recents.map((recent) => (
-              <li key={recent.key}>
+            {shown.map((recent) => (
+              <li key={recent.key} className="recents__item">
                 <button className="recent" onClick={() => void reopen(recent.key, recent.meta.name)}>
                   <span className="recent__thumb">
                     {thumbs[recent.key] ? <img src={thumbs[recent.key]} alt="" /> : null}
@@ -101,6 +107,11 @@ export function EmptyState({ dragging }: { dragging: boolean }) {
                     {recent.editCount} edit{recent.editCount === 1 ? '' : 's'} · {relative(recent.updatedAt)}
                   </span>
                 </button>
+                {phone && (
+                  <button className="recent__remove" onClick={() => remove(recent.key, recent.meta.name)} aria-label={`Bỏ ${recent.meta.name} khỏi danh sách`}>
+                    <IconCross size={14} />
+                  </button>
+                )}
               </li>
             ))}
           </ul>

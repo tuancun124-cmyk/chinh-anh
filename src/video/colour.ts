@@ -17,7 +17,7 @@ export interface ColourTable { data: Uint8Array; size: number }
 let baker: { renderer: Renderer; flipped: boolean } | null = null
 
 async function getBaker() {
-  if (baker) return baker
+  if (baker && !baker.renderer.lost) return baker
   const px = new Uint8ClampedArray(N * N * N * 4)
   for (let g = 0; g < N; g++)
     for (let b = 0; b < N; b++)
@@ -174,6 +174,8 @@ export class FramePainter {
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
     return this.canvas
   }
+
+  get lost() { return this.gl.isContextLost() }
 
   dispose() { this.gl.getExtension('WEBGL_lose_context')?.loseContext() }
 }

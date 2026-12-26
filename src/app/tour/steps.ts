@@ -208,6 +208,46 @@ export const TOUR_STEPS: TourStep[] = [
   },
 ]
 
+/** Bản cho điện thoại: đúng những gì có trên màn hình đó, không nhắc phím tắt. */
+export const PHONE_STEPS: TourStep[] = [
+  {
+    id: 'looks',
+    kicker: 'Bắt đầu',
+    title: 'Chọn việc trước, chọn ảnh sau',
+    body: 'Ở trang chủ, chạm việc muốn làm rồi chọn ảnh là vào thẳng công cụ đó. Muốn chỉnh nhiều thứ thì bấm Chỉnh ảnh.',
+    points: [
+      'Công cụ chia bốn nhóm: Chỉnh sửa, Làm đẹp, Trang trí, Làm nét',
+      'Dấu ✗ ở đáy là bỏ, dấu ✓ là giữ',
+      'Bộ lọc xem trước ngay trên ảnh của bạn',
+    ],
+    images: ['looks.webp', 'canyon.webp'],
+  },
+  {
+    id: 'heal',
+    kicker: 'Xóa vật',
+    title: 'Quét lên thứ muốn bỏ',
+    body: 'Trong nhóm Chỉnh sửa, chọn Xóa vật rồi quét ngón tay lên chỗ cần xóa. Vật lớn thì bật thêm AI vẽ bù.',
+    points: ['Chụm hai ngón để phóng to cho dễ quét', 'Hoàn tác và so trước / sau nằm ngay dưới ảnh'],
+    images: ['canoe-before.webp', 'canoe-after.webp', 'flag-before.webp', 'flag-after.webp'],
+  },
+  {
+    id: 'upscale',
+    kicker: 'Làm nét',
+    title: 'Ảnh nhỏ, ảnh mờ',
+    body: 'Nhóm Làm nét có Phóng nét cho ảnh nhỏ và Khử nhiễu AI cho ảnh chụp tối. AI chạy ngay trên máy, ảnh không gửi đi đâu.',
+    points: ['Lần đầu cần tải file AI, nên dùng Wi-Fi', 'Khử nhiễu ảnh lớn có thể mất vài phút, nên cắm sạc'],
+    images: ['upscale-before.webp', 'upscale-after.webp'],
+  },
+  {
+    id: 'crop',
+    kicker: 'Lưu ảnh',
+    title: 'Làm dở vẫn còn',
+    body: 'Ảnh đang chỉnh được giữ lại ở mục Đang làm dở của trang chủ, kể cả khi app bị đóng giữa chừng. Xong thì bấm Lưu ở góc trên.',
+    points: ['Ảnh gốc trong máy không bị thay đổi', 'Giữ 12 ảnh gần nhất, ảnh cũ hơn tự nhường chỗ'],
+    images: ['feature-crop.webp'],
+  },
+]
+
 /** The panel tiles on the toolkit step. */
 export const TOOLKIT = [
   { icon: 'light', name: 'Light', detail: 'Exposure to blacks, and dynamic range' },
@@ -229,7 +269,7 @@ export const RAW_FORMATS = ['RAF', 'CR3', 'NEF', 'ARW', 'DNG', 'ORF', 'RW2', 'PE
 export const SCENES = ['Landscape', 'Portrait', 'Street', 'Food', 'Snow', 'Sunset', 'Night', 'Beach']
 
 /** A step's index, clamped into the tour. */
-export function clampStep(index: number): number {
+export function clampStep(index: number, count = TOUR_STEPS.length): number {
   if (!Number.isFinite(index)) return 0
-  return Math.min(TOUR_STEPS.length - 1, Math.max(0, Math.trunc(index)))
+  return Math.min(count - 1, Math.max(0, Math.trunc(index)))
 }

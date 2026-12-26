@@ -53,6 +53,10 @@ export function useLookPreviews(
     const timer = setTimeout(async () => {
       if (cancelled) return
 
+      if (rendererRef.current?.lost) {
+        rendererRef.current = null
+        scratchRef.current = null
+      }
       if (!scratchRef.current) {
         scratchRef.current = document.createElement('canvas')
       }

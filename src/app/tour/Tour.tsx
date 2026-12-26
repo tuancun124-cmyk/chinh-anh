@@ -15,7 +15,8 @@ import {
   IconSplit,
 } from '../ui/icons'
 import { markTourSeen } from './preference'
-import { RAW_FORMATS, SCENES, TOOLKIT, TOUR_STEPS, clampStep, type TourStep } from './steps'
+import { useIsPhone } from '../phone/useLayoutMode'
+import { PHONE_STEPS, RAW_FORMATS, SCENES, TOOLKIT, TOUR_STEPS, clampStep, type TourStep } from './steps'
 
 const src = (name: string) => `${import.meta.env.BASE_URL}tour/${name}`
 
@@ -30,12 +31,13 @@ const src = (name: string) => `${import.meta.env.BASE_URL}tour/${name}`
 export function Tour() {
   const open = useEditor((s) => s.tourOpen)
   const setOpen = useEditor((s) => s.setTourOpen)
+  const steps = useIsPhone() ? PHONE_STEPS : TOUR_STEPS
   const [index, setIndex] = useState(0)
   const panelRef = useRef<HTMLDivElement>(null)
 
-  const step = TOUR_STEPS[index]
-  const last = index === TOUR_STEPS.length - 1
-  const go = useCallback((to: number) => setIndex(clampStep(to)), [])
+  const step = steps[clampStep(index, steps.length)]
+  const last = index === steps.length - 1
+  const go = useCallback((to: number) => setIndex(clampStep(to, steps.length)), [steps])
   const close = useCallback(() => setOpen(false), [setOpen])
 
   // Seen as soon as it is shown: skipped, finished or abandoned with the tab,
@@ -64,18 +66,18 @@ export function Tour() {
       e.preventDefault()
       e.stopImmediatePropagation()
       if (e.key === 'Escape') close()
-      else if (e.key === 'ArrowLeft') setIndex((i) => clampStep(i - 1))
-      else setIndex((i) => (i === TOUR_STEPS.length - 1 ? (close(), i) : clampStep(i + 1)))
+      else if (e.key === 'ArrowLeft') setIndex((i) => clampStep(i - 1, steps.length))
+      else setIndex((i) => (i === steps.length - 1 ? (close(), i) : clampStep(i + 1, steps.length)))
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [open, close])
+  }, [open, close, steps])
 
   // The next chapter's pictures, fetched while this one is being read.
   useEffect(() => {
     if (!open) return
-    for (const name of TOUR_STEPS[index + 1]?.images ?? []) new Image().src = src(name)
-  }, [open, index])
+    for (const name of steps[index + 1]?.images ?? []) new Image().src = src(name)
+  }, [open, index, steps])
 
   if (!open) return null
 
@@ -94,7 +96,7 @@ export function Tour() {
               {step.ai && <IconSparkle size={13} />}
               {step.kicker}
               <span className="tour__count mono">
-                {index + 1} / {TOUR_STEPS.length}
+                {index + 1} / {steps.length}
               </span>
             </span>
             <h2 className="tour__title">{step.title}</h2>
@@ -139,7 +141,7 @@ export function Tour() {
 
           <footer className="tour__footer">
             <ol className="tour__progress" aria-label="Chapters">
-              {TOUR_STEPS.map((s, i) => (
+              {steps.map((s, i) => (
                 <li key={s.id}>
                   <button
                     className="tour__dot"
